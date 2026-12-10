@@ -48,6 +48,11 @@ _DEV_RE = re.compile(r"^\s*([A-Za-z]+\d+):\s*(.+?)\s*\((\d+) MiB,\s*(\d+) MiB fr
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 
+def gb_de(x: float) -> str:
+    """4.3 → „4,3“ (deutsches Dezimalkomma)."""
+    return f"{x:.1f}".replace(".", ",")
+
+
 class LocalAIError(RuntimeError):
     def __init__(self, msg: str, transient: bool = False):
         super().__init__(msg)
@@ -185,7 +190,7 @@ def _download() -> None:
         models_dir().mkdir(parents=True, exist_ok=True)
         have = part.stat().st_size if part.exists() else 0
         if shutil.disk_usage(models_dir()).free < MODEL["size"] - have + 500 * 2**20:
-            raise LocalAIError(f"Zu wenig Speicherplatz – es werden ca. {MODEL['size'] / 2**30:.1f} GB frei benötigt.")
+            raise LocalAIError(f"Zu wenig Speicherplatz – es werden ca. {gb_de(MODEL['size'] / 2**30)} GB frei benötigt.")
         headers = {"Range": f"bytes={have}-"} if have else {}
         with requests.get(MODEL["url"], headers=headers, stream=True, timeout=30) as r:
             if r.status_code == 200:
@@ -310,7 +315,7 @@ def _start() -> None:
         raise LocalAIError("Die lokale KI ist nicht eingerichtet (KI einrichten → Lokale KI).")
     dev = best_device(devices())
     if dev and dev.free_mib < NEED_FREE_MIB:
-        raise LocalAIError(f"Die Grafikkarte ist gerade stark belegt (nur {dev.free_mib / 1024:.1f} GB frei, z. B. durch "
+        raise LocalAIError(f"Die Grafikkarte ist gerade stark belegt (nur {gb_de(dev.free_mib / 1024)} GB frei, z. B. durch "
                            "ein Spiel) – die lokale KI weicht aus.", transient=True)
     port, token = _free_port(), secrets.token_urlsafe(24)
     log = _log_file().open("w", encoding="utf-8", errors="replace")

@@ -8,6 +8,7 @@ from __future__ import annotations
 import streamlit as st
 
 from .. import config, db, llm, local_ai
+from ..local_ai import gb_de
 from .common import available_models, uid
 
 
@@ -109,7 +110,7 @@ def _local_download() -> None:
             st.progress(1.0, text="Download fertig – Datei wird geprüft …")
         else:
             st.progress(min(s["done"] / s["total"], 1.0),
-                        text=f"Lade {local_ai.MODEL['name']} … {s['done'] / gb:.1f} von {s['total'] / gb:.1f} GB")
+                        text=f"Lade {local_ai.MODEL['name']} … {gb_de(s['done'] / gb)} von {gb_de(s['total'] / gb)} GB")
         st.button("Abbrechen", key="local_cancel", on_click=local_ai.cancel_download, icon=":material/close:")
     elif s["phase"] == "done" or local_ai.installed():
         _set_default(local_ai.LABEL)
@@ -157,7 +158,7 @@ def _local_ai() -> None:
                     except llm.LLMError as e:
                         st.session_state["local_msg"] = (False, f"Test fehlgeschlagen: {e}")
             with c2.popover("Entfernen", icon=":material/delete:", use_container_width=True):
-                st.caption(f"Löscht das Modell ({local_ai.MODEL['size'] / 2**30:.1f} GB). Du kannst es jederzeit "
+                st.caption(f"Löscht das Modell ({gb_de(local_ai.MODEL['size'] / 2**30)} GB). Du kannst es jederzeit "
                            "neu laden.")
                 if st.button("Modell löschen", key="local_remove", type="primary"):
                     local_ai.remove_model()
@@ -179,8 +180,8 @@ def _local_ai() -> None:
                 st.error(err, icon=":material/error:")
             part = local_ai.partial_bytes()
             size_gb = local_ai.MODEL["size"] / 2**30
-            label = (f"Fortsetzen ({part / 2**30:.1f} von {size_gb:.1f} GB geladen)" if part
-                     else f"Lokale KI aktivieren (einmalig {size_gb:.1f} GB laden)")
+            label = (f"Fortsetzen ({gb_de(part / 2**30)} von {gb_de(size_gb)} GB geladen)" if part
+                     else f"Lokale KI aktivieren (einmalig {gb_de(size_gb)} GB laden)")
             if st.button(label, key="local_start", type="primary", icon=":material/download:"):
                 local_ai.start_download()
                 st.rerun()
