@@ -40,6 +40,10 @@ DEFAULT_MODELS = [
      "key_env": "ANTHROPIC_API_KEY", "note": "Sehr gute Texte – empfohlen ($2 / $10 je 1 Mio. Tokens)"},
     {"label": "Claude Opus 5.5", "provider": "claude", "model": "claude-opus-5-5",
      "key_env": "ANTHROPIC_API_KEY", "note": "Beste Textqualität ($4 / $20 je 1 Mio. Tokens)"},
+    # Letzter Ausweg mit demselben Gemini-Key, aber eigenem (großzügigem) Kontingent. Langsam (~2 min),
+    # denkt immer mit (nicht abschaltbar) – daher großes Token-Budget, siehe _call_gemini.
+    {"label": "Gemma 4 31B (Google)", "provider": "gemini", "model": "gemma-4-31b-it", "timeout": 240,
+     "key_env": "GEMINI_API_KEY", "note": "Kostenlos, eigenes Kontingent – langsam, Reserve wenn Gemini voll ist"},
 ]
 
 
@@ -180,6 +184,8 @@ def _call_gemini(cfg, key, system, user, json_mode, max_tokens, temperature) -> 
     # google-genai >= 3 spricht standardmäßig „v1“ an – dort fehlen die *-latest-Aliase.
     client = genai.Client(api_key=key, http_options=types.HttpOptions(
         timeout=timeout_ms, api_version=cfg.get("api_version", "v1beta")))
+    if "gemma" in cfg["model"]:
+        max_tokens = max(max_tokens, 16000)   # Gemma denkt immer mit, das zählt mit – sonst MAX_TOKENS ohne Antwort
     kwargs = dict(system_instruction=system, temperature=temperature, max_output_tokens=max_tokens)
     if json_mode:
         kwargs["response_mime_type"] = "application/json"
