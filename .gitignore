@@ -42,3 +42,6 @@ build/
 dist/
 dist_neu/
 *.spec
+
+# ── Lokale KI: heruntergeladenes Modell (~4,6 GB) ─────────────────────────────
+models/
