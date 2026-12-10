@@ -480,6 +480,22 @@ def test_first_run_without_key_opens_setup_and_saves_key(env, monkeypatch):
     assert ai.label.startswith("KI: Gemini")                              # sofort einsatzbereit
 
 
+def test_setup_recommends_local_ai_on_strong_gpu_and_switches_by_card(env, monkeypatch):
+    from smartresume import local_ai
+    monkeypatch.delenv("FAKE_KEY")
+    monkeypatch.setattr(local_ai, "supported", lambda: True)
+    monkeypatch.setattr(local_ai, "hardware_check", lambda devs=None: (True, "RTX 3060 · 8 GB Grafikspeicher"))
+    at = _login(_run(AppTest.from_file(APP, default_timeout=60)), "max@example.com")
+    assert at.session_state.page == "setup" and at.session_state.ai_choice == "local"
+    assert any("Empfohlen für deinen PC" in m.value for m in at.markdown)
+    assert any(b.key == "local_start" for b in at.button)                      # Aktivieren-Knopf sichtbar
+    assert not any(t.key == "setup_GEMINI_API_KEY" for t in at.text_input)      # Key-Felder erst nach Auswahl
+    next(b for b in at.button if b.key == "ai_pick_key").click()
+    _run(at)
+    assert any(t.key == "setup_GEMINI_API_KEY" for t in at.text_input)
+    assert any("In Benutzung" in m.value for m in at.markdown)                 # Kopieren & Einfügen ist aktiv
+
+
 def test_paid_provider_claude_first_with_model_choice(env, monkeypatch):
     models = [{"label": "Gemini Test", "provider": "fake", "model": "fake-1", "key_env": "FAKE_KEY"},
               {"label": "Claude Klein", "provider": "fake", "model": "c-1", "key_env": "ANTHROPIC_API_KEY",

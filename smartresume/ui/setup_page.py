@@ -122,19 +122,12 @@ def _local_download() -> None:
 
 def _local_ai() -> None:
     """Lokale KI auf der eigenen Grafikkarte: einmal aktivieren (Modell laden), danach ohne Key und Internet."""
-    if not local_ai.supported():
-        return
     with st.container(border=True):
         ready = local_ai.installed()
-        status = ":green[:material/check_circle: eingerichtet und aktiv]" if ready else ":gray[nicht aktiviert]"
-        st.markdown(f"**Lokale KI – auf diesem PC** · kostenlos, ohne Key  \n{status}")
-        st.caption("Schreibt deine Bewerbungen direkt auf deiner Grafikkarte: kein Kontingent, kein Internet nötig, "
-                   "deine Daten verlassen den PC nicht. Braucht eine Grafikkarte mit mindestens 8 GB "
-                   "(z. B. RTX 3060). Etwa 20–30 Sekunden pro Bewerbung; die Grafikkarte ist nur währenddessen belegt.")
-        if "local_hw" not in st.session_state:
-            with st.spinner("Prüfe Grafikkarte …"):
-                st.session_state["local_hw"] = local_ai.hardware_check()
-        ok_hw, hw_text = st.session_state["local_hw"]
+        st.caption("Die KI läuft direkt auf deiner Grafikkarte: kein Kontingent, kein Internet nötig, deine Daten "
+                   "verlassen den PC nicht. Etwa 20–30 Sekunden pro Bewerbung; die Grafikkarte ist nur währenddessen "
+                   "belegt und danach wieder frei.")
+        ok_hw, hw_text = _hardware()
 
         if ready:
             st.caption(f":material/memory: {hw_text}" if ok_hw else hw_text)
@@ -231,15 +224,68 @@ def _paste_commits() -> None:
         pass
 
 
-def render() -> None:
-    st.title("KI einrichten")
-    _paste_commits()
-    st.write("Mit einem **kostenlosen** API-Key schreibt die KI deine Bewerbungen automatisch. "
-             "Ein Key reicht – mit zwei oder drei springt die App automatisch um, wenn ein Kontingent leer ist.")
-    st.caption("Ohne Key funktioniert SmartResume trotzdem: dann über dein Gemini- oder ChatGPT-Konto per "
-               "Kopieren & Einfügen. Die Keys bleiben auf diesem PC – verschlüsselt und nur mit deinem Windows-Konto lesbar.")
+def _hardware() -> tuple[bool, str]:
+    """Grafikkarten-Prüfung einmal pro Sitzung (startet llama-server kurz mit --list-devices)."""
+    if "local_hw" not in st.session_state:
+        with st.spinner("Prüfe Grafikkarte …"):
+            st.session_state["local_hw"] = local_ai.hardware_check()
+    return st.session_state["local_hw"]
 
-    _local_ai()
+
+_CARD_CSS = """<style>
+  [class*="st-key-ai_card_"] { transition: border-color .15s; }
+  [class*="st-key-ai_card_"][class*="_sel"] { border: 2px solid #0F5F6E !important; background: #F6FAFA; }
+  [class*="st-key-ai_card_"] > :last-child { margin-top: auto; }   /* Knopf immer unten in der Karte */
+  [class*="st-key-ai_card_"][class*="_sel"] button:disabled {
+    background: #0F5F6E; color: #FFFFFF; opacity: 1; border-color: #0F5F6E; }
+  .st-key-ai_choices { margin-bottom: 0.6rem; }
+</style>"""
+
+# Die drei Wege, wie die KI arbeiten kann (Reihenfolge = Anzeige)
+_CHOICES = {
+    "local": (":material/memory:", "Auf meinem PC",
+              "Läuft auf deiner Grafikkarte – ohne Internet, ohne Limit, Daten bleiben bei dir."),
+    "key": (":material/key:", "Kostenloser Key",
+            "Google Gemini oder Groq: in zwei Minuten eingerichtet, schnell und automatisch."),
+    "chat": (":material/content_paste:", "Gemini oder ChatGPT",
+             "Mit deinem eigenen Konto, ohne Einrichtung: Auftrag kopieren, im Browser einfügen, Antwort zurück."),
+}
+
+
+def _in_use() -> str:
+    """Welcher Weg schreibt gerade die Bewerbungen?"""
+    models = available_models()
+    if not models:
+        return "chat"
+    return "local" if models[0][0].get("provider") == "local" else "key"
+
+
+def _choice_cards(in_use: str, recommended: str) -> None:
+    choices = {k: v for k, v in _CHOICES.items() if k != "local" or local_ai.supported()}
+    st.session_state.setdefault("ai_choice", in_use if in_use != "chat" else recommended)
+    cols = st.columns(len(choices))
+    for col, (key, (icon, title, text)) in zip(cols, choices.items()):
+        selected = st.session_state["ai_choice"] == key
+        with col.container(border=True, key=f"ai_card_{key}{'_sel' if selected else ''}", height="stretch"):
+            st.markdown(f"{icon} **{title}**")
+            st.caption(text)
+            if key == in_use:
+                st.markdown(":green[:material/check_circle: In Benutzung]")
+            elif key == recommended:
+                st.markdown(":blue[:material/thumb_up: Empfohlen für deinen PC]")
+            elif key == "local" and not _hardware()[0]:
+                st.markdown(":gray[:material/block: Braucht Grafikkarte ab 8 GB]")
+            else:
+                st.markdown("&nbsp;")
+            if st.button("Ausgewählt" if selected else "Auswählen", key=f"ai_pick_{key}", use_container_width=True,
+                         type="primary" if selected else "secondary", disabled=selected):
+                st.session_state["ai_choice"] = key
+                st.rerun()
+
+
+def _key_panel() -> None:
+    st.caption("Ein Key reicht – mit zwei oder drei springt die App automatisch um, wenn ein Kontingent leer ist. "
+               "Die Keys bleiben auf diesem PC, verschlüsselt und nur mit deinem Windows-Konto lesbar.")
     for p in [p for p in config.PROVIDERS if p["free"]]:
         _provider(p)
     paid = [p for p in config.PROVIDERS if not p["free"]]           # Claude zuerst
@@ -247,7 +293,6 @@ def render() -> None:
                      expanded=any(config.is_set(p["env"]) for p in paid)):
         for p in paid:
             _provider(p)
-
     removable = [p for p in config.PROVIDERS if config.is_set(p["env"]) and not config.set_externally(p["env"])]
     if removable:
         with st.popover("Key entfernen", icon=":material/delete:"):
@@ -257,3 +302,37 @@ def render() -> None:
                     st.rerun()
     st.caption("Hinweis: Bei kostenlosen Angeboten können Anbieter Eingaben zum Training nutzen – die Aufträge "
                "enthalten Lebenslaufdaten.")
+
+
+def _chat_panel(in_use: str) -> None:
+    with st.container(border=True):
+        st.markdown("So funktioniert's – nichts einzurichten:")
+        st.markdown("1. SmartResume stellt den kompletten Auftrag zusammen (Profil + Stellenanzeige + Regeln).\n"
+                    "2. Ein Klick kopiert ihn und öffnet Gemini oder ChatGPT im Browser – dort einfügen und absenden.\n"
+                    "3. Die Antwort zurückkopieren – SmartResume prüft sie und erstellt das PDF.")
+        st.caption("Es gelten die Bedingungen deines Kontos bei Google bzw. OpenAI. SmartResume überträgt hier selbst "
+                   "nichts.")
+        if in_use != "chat":
+            st.info("Du hast schon eine automatische KI eingerichtet. Kopieren & Einfügen springt trotzdem ein, "
+                    "wenn sie einmal nicht erreichbar ist.", icon=":material/info:")
+
+
+def render() -> None:
+    st.title("KI einrichten")
+    _paste_commits()
+    st.write("Wähle, wie die KI deine Bewerbungen schreibt. Du kannst jederzeit wechseln.")
+    in_use = _in_use()
+    recommended = "key"
+    if local_ai.supported() and _hardware()[0]:
+        recommended = "local"
+    st.markdown(_CARD_CSS, unsafe_allow_html=True)
+    with st.container(key="ai_choices"):
+        _choice_cards(in_use, recommended)
+    choice = st.session_state["ai_choice"]
+    st.subheader(_CHOICES[choice][1])
+    if choice == "local":
+        _local_ai()
+    elif choice == "key":
+        _key_panel()
+    else:
+        _chat_panel(in_use)

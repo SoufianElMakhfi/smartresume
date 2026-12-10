@@ -16,6 +16,13 @@ def tmp_db(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_local_ai_runtime(monkeypatch, tmp_path):
+    """Tests hängen nicht davon ab, ob build/llama existiert oder welche Grafikkarte der Rechner hat
+    (test_local_ai.py setzt die Laufzeit bei Bedarf selbst)."""
+    monkeypatch.setenv("SMARTRESUME_LLAMA_SERVER", str(tmp_path / "kein-llama-server.exe"))
+
+
+@pytest.fixture(autouse=True)
 def _apptest_ignores_stale_widgets(monkeypatch):
     """Nach st.rerun() mitten im Lauf lässt AppTest Elemente des ersten Durchgangs im
     Baum stehen (der Browser entfernt sie). Deren Widget-State ist bereits gelöscht –
