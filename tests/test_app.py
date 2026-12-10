@@ -179,7 +179,8 @@ def test_incomplete_profile_locks_everything_but_profile(env):
     uid = db.create_user("anna@example.com")
     at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
     assert at.session_state.page == "profile"
-    assert any("Zuerst dein Profil einrichten" in w.value for w in at.sidebar.warning)
+    status = next(b for b in at.sidebar.button if b.key == "nav_profile_status")
+    assert "Angaben offen" in status.label and "Telefonnummer" in status.help
     nav = {b.key: b for b in at.sidebar.button}
     assert all(nav[k].disabled for k in ("nav_generate", "nav_jobs", "nav_tracking"))
     assert not nav["nav_profile"].disabled and not nav["nav_info"].disabled
@@ -475,7 +476,8 @@ def test_first_run_without_key_opens_setup_and_saves_key(env, monkeypatch):
     env_text = (env["tmp"] / ".env").read_text(encoding="utf-8")
     assert "GEMINI_API_KEY=" in env_text and "AIza-test-123" not in env_text   # verschlüsselt gespeichert
     assert config.is_set("GEMINI_API_KEY")
-    assert any("KI automatisch" in c.value for c in at.sidebar.caption)   # sofort einsatzbereit
+    ai = next(b for b in at.sidebar.button if b.key == "nav_ai_status")
+    assert ai.label.startswith("KI: Gemini")                              # sofort einsatzbereit
 
 
 def test_paid_provider_claude_first_with_model_choice(env, monkeypatch):

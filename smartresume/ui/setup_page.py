@@ -68,7 +68,7 @@ def _provider(p: dict) -> str | None:
         if config.set_externally(env):
             st.caption("Dieser Key ist auf dem Server fest hinterlegt und kann hier nicht geändert werden.")
             return None
-        c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+        c1, c2 = st.columns([2.6, 1.4], vertical_alignment="bottom")
         c1.text_input("API-Key", type="password", key=f"setup_{env}", on_change=_save_key, args=(env,),
                       placeholder="Key hier einfügen – wird sofort geprüft und gespeichert" if not config.is_set(env)
                       else "gespeichert – zum Ändern neuen Key einfügen", label_visibility="collapsed")

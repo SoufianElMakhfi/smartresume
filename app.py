@@ -5,6 +5,7 @@ Konfiguration: .env (KI-Keys – auch in der App unter „KI einrichten“), bra
 """
 from __future__ import annotations
 
+import html
 import os
 import sys
 from pathlib import Path
@@ -276,21 +277,56 @@ def _login() -> None:
 # ---------------------------------------------------------------------------
 # Hauptnavigation
 # ---------------------------------------------------------------------------
+# Flache Einträge statt umrandeter Knöpfe; aktiver Punkt = weiße Fläche mit Petrol-Balken links.
+_NAV_CSS = """<style>
+  [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 1.2rem; }
+  [class*="st-key-nav_group_"] { gap: 2px; }
+  .st-key-nav_group_1 { margin-top: 1.1rem; }
+  [class*="st-key-nav_group_"] button {
+    justify-content: flex-start; min-height: 2.5rem; padding: 0.45rem 0.8rem;
+    border: 0; border-radius: 8px; background: transparent; color: #1B2329; box-shadow: none;
+  }
+  [class*="st-key-nav_group_"] button > div { justify-content: flex-start; gap: 0.6rem; }
+  [class*="st-key-nav_group_"] button p { font-size: 0.95rem; font-weight: 400; }
+  [class*="st-key-nav_group_"] button:hover:not(:disabled) { background: rgba(15, 95, 110, 0.07); color: #0F5F6E; }
+  [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"] {
+    background: #FFFFFF; color: #0F5F6E; box-shadow: inset 3px 0 0 #0F5F6E;
+  }
+  [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"] p { font-weight: 600; }
+  [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"]:hover { background: #FFFFFF; }
+  [class*="st-key-nav_group_"] button:disabled { color: #9AA4AB; background: transparent; }
+  /* Statuszeilen und Konto: klein, linksbündig, ohne Knopf-Optik */
+  .st-key-nav_status, .st-key-nav_account { gap: 0; }
+  .st-key-nav_status button, .st-key-nav_account button {
+    justify-content: flex-start; min-height: 0; padding: 0.15rem 0; color: #5B6770;
+  }
+  .st-key-nav_status button p, .st-key-nav_account button p { font-size: 0.85rem; }
+  .st-key-nav_status button:hover, .st-key-nav_account button:hover { color: #0F5F6E; }
+  .st-key-nav_profile_status button { color: #9A5B00; }
+  .st-key-nav_account { margin-top: 1.6rem; padding-top: 0.9rem; border-top: 1px solid rgba(15, 95, 110, 0.15); }
+  .nav-mail { font-size: 0.85rem; color: #5B6770; overflow-wrap: anywhere; margin-bottom: 0.3rem; }
+  [data-testid="stSidebarHeader"] { height: 2.25rem; min-height: 0; }
+</style>"""
+
 def _main() -> None:
     from smartresume.ui import (admin_page, generate_page, info_page, jobs_page, profile_page, settings_page,
                                 setup_page, tracking_page)
 
     user = st.session_state.user
+    # Zwei Gruppen (nur durch Abstand getrennt): Bewerben – und alles rund um die App
     pages = {"generate": ("Neue Bewerbung", ":material/edit_document:"),
              "jobs": ("Jobs finden", ":material/travel_explore:"),
-             "profile": ("Mein Profil", ":material/person:"),
              "tracking": ("Meine Bewerbungen", ":material/folder_open:"),
-             "settings": ("Einstellungen", ":material/settings:")}
+             "profile": ("Mein Profil", ":material/person:")}
+    tools = {}
     if auth.can_configure_ai(user):
-        pages["setup"] = ("KI einrichten", ":material/key:")
+        tools["setup"] = ("KI einrichten", ":material/key:")
+    tools["settings"] = ("Einstellungen", ":material/settings:")
     if user["is_admin"] and not auth.local_mode():          # Nutzerverwaltung nur beim Betrieb als Server
-        pages["admin"] = ("Verwaltung", ":material/admin_panel_settings:")
-    pages["info"] = ("Hilfe & Info", ":material/help:")
+        tools["admin"] = ("Verwaltung", ":material/admin_panel_settings:")
+    tools["info"] = ("Hilfe & Info", ":material/help:")
+    groups = [pages, tools]
+    pages = {**pages, **tools}
     st.session_state.setdefault("page", "generate")
     if st.session_state.page not in pages:
         st.session_state.page = "generate"
@@ -303,34 +339,49 @@ def _main() -> None:
         st.session_state.page = "profile"
 
     with st.sidebar:
+        st.markdown(_NAV_CSS, unsafe_allow_html=True)
         _logo()
-        st.caption(f"Angemeldet als **{user['email']}**")
-        # Wie arbeitet die KI gerade? Auf einen Blick – damit klar ist, ob der Key aktiv ist
+        # Wie arbeitet die KI gerade? Eine Zeile – Klick führt zur Einrichtung
         from smartresume.ui.common import available_models
         models = available_models()
         if models:
-            st.caption(f":green[:material/bolt:] KI automatisch: **{models[0][0]['label']}**"
-                       + (f" (+{len(models) - 1} Ersatz)" if len(models) > 1 else ""))
+            ai = models[0][0]
+            short = "Lokal auf diesem PC" if ai.get("provider") == "local" else ai["label"]
+            ai_text, ai_icon = f"KI: {short}", ":material/bolt:"
         else:
-            st.caption(":orange[:material/content_paste:] KI per Kopieren & Einfügen (kein API-Key)"
-                       + (" – unter **KI einrichten** einen kostenlosen Key eintragen, dann geht alles automatisch."
-                          if auth.can_configure_ai(user) else ""))
-        if missing:
-            st.warning("**Zuerst dein Profil einrichten** – danach kannst du Bewerbungen erstellen und Jobs "
-                       "suchen. Fehlt noch: " + ", ".join(missing) + ".", icon=":material/lock:")
-        for key, (label, icon) in pages.items():
-            if st.button(label, key=f"nav_{key}", use_container_width=True,
-                         icon=":material/lock:" if key in locked else icon, disabled=key in locked,
-                         help="Erst nach dem Einrichten des Profils" if key in locked else None,
-                         type="primary" if st.session_state.page == key else "secondary"):
-                st.session_state.page = key
+            ai_text, ai_icon = "KI: Kopieren & Einfügen", ":material/content_paste:"
+        with st.container(key="nav_status"):
+            if auth.can_configure_ai(user):
+                if st.button(ai_text, key="nav_ai_status", icon=ai_icon, type="tertiary",
+                             help="Wie die KI deine Bewerbungen schreibt – hier ändern"):
+                    st.session_state.page = "setup"
+                    st.rerun()
+            else:
+                st.caption(f"{ai_icon} {ai_text}")
+            if missing:
+                if st.button(f"Profil: noch {len(missing)} Angabe{'n' if len(missing) > 1 else ''} offen",
+                             key="nav_profile_status", icon=":material/error:", type="tertiary",
+                             help="Fehlt noch: " + ", ".join(missing)
+                                  + ". Danach sind Bewerbung und Jobsuche freigeschaltet."):
+                    st.session_state.page = "profile"
+                    st.rerun()
+        for gi, group in enumerate(groups):
+            with st.container(key=f"nav_group_{gi}"):
+                for key, (label, icon) in group.items():
+                    active = st.session_state.page == key
+                    if st.button(label, key=f"nav_{key}", use_container_width=True,
+                                 icon=":material/lock:" if key in locked else icon, disabled=key in locked,
+                                 help="Erst nach dem Einrichten des Profils" if key in locked else None,
+                                 type="primary" if active else "tertiary"):
+                        st.session_state.page = key
+                        st.rerun()
+        with st.container(key="nav_account"):
+            st.markdown(f'<div class="nav-mail">{html.escape(user["email"])}</div>', unsafe_allow_html=True)
+            if st.button("Abmelden", key="nav_logout", icon=":material/logout:", type="tertiary"):
+                auth.end_session(st.session_state.get("session_token", ""))
+                st.session_state.clear()
+                st.session_state.clear_cookie = True
                 st.rerun()
-        st.divider()
-        if st.button("Abmelden", use_container_width=True, icon=":material/logout:"):
-            auth.end_session(st.session_state.get("session_token", ""))
-            st.session_state.clear()
-            st.session_state.clear_cookie = True
-            st.rerun()
         if BR["footer"]:
             st.caption(BR["footer"])
 

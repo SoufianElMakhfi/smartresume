@@ -392,7 +392,7 @@ def _knowledge(d: dict, new: dict) -> None:
                "einmal – auch beim Erstellen der Bewerbung wird nichts doppelt aufgeführt.")
     cats = [c["category"] for c in d["skills"] if c["category"]]
     with st.form("skill_add", border=True):
-        c1, c2, c3 = st.columns([3, 2, 1], vertical_alignment="bottom")
+        c1, c2, c3 = st.columns([3, 2, 1.4], vertical_alignment="bottom")
         c1.text_input("Skill hinzufügen", key="skill_new", placeholder="z. B. Excel – mehrere mit Komma trennen")
         c2.selectbox("Kategorie", cats or ["Weitere Kenntnisse"], key="skill_cat", accept_new_options=True,
                      placeholder="wählen oder neu eintippen", help="Neue Kategorie: Namen eintippen und Enter drücken.")

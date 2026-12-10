@@ -148,13 +148,12 @@ def _data_section() -> None:
                        icon=":material/warning:")
     st.caption("Die Sicherung enthält dein Profil (mit Foto und Unterschrift), deine Einstellungen und alle "
                "Bewerbungen samt PDF. Nicht enthalten sind Passwörter und KI-Keys.")
-    c1, c2 = st.columns(2)
-    if c1.button("Sicherung erstellen", use_container_width=True, icon=":material/inventory_2:"):
-        st.session_state.backup_zip = backup.export_user(uid())
-    if st.session_state.get("backup_zip"):
-        c2.download_button("Sicherung herunterladen", st.session_state.backup_zip, file_name=backup.filename(),
-                           mime="application/zip", use_container_width=True, type="primary",
-                           icon=":material/download:", on_click="ignore")
+    with st.container(horizontal=True):     # Knöpfe in natürlicher Breite nebeneinander
+        if st.button("Sicherung erstellen", icon=":material/inventory_2:"):
+            st.session_state.backup_zip = backup.export_user(uid())
+        if st.session_state.get("backup_zip"):
+            st.download_button("Sicherung herunterladen", st.session_state.backup_zip, file_name=backup.filename(),
+                               mime="application/zip", type="primary", icon=":material/download:", on_click="ignore")
 
     with st.expander("Sicherung wiederherstellen", icon=":material/restore:"):
         up = st.file_uploader("Sicherungsdatei (ZIP)", type=["zip"], key="backup_up",
