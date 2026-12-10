@@ -126,7 +126,7 @@ def _apply(job: dict) -> None:
     from . import generate_page
     generate_page.reset()
     # Text statt Link übergeben: kein erneuter Abruf; der Link wird mit der Bewerbung gespeichert
-    go("generate", gen_text=text, gen_url=job["url"], gen_etype=st.session_state.jobs_query["employment_type"])
+    go("generate", gen_text=text, gen_url=job["url"], gen_src="Text einfügen", gen_etype=st.session_state.jobs_query["employment_type"])
     st.rerun()
 
 

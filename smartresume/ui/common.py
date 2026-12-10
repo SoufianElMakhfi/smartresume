@@ -90,41 +90,6 @@ def fmt_tokens(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def status_strip() -> None:
-    """Überblick auf einen Blick: Was ist schon angelegt? Profil · KI · Bewerbungen – jeweils mit Sprung dorthin."""
-    from ..profile import is_profile_usable
-    prof = db.get_profile(uid())
-    missing = is_profile_usable(prof["data"])
-    models = available_models()
-    apps = db.list_applications(uid())
-    sent = sum(1 for a in apps if a.get("status") not in ("Erstellt", None, ""))
-    with st.container(border=True):
-        c1, c2, c3 = st.columns(3)
-        if missing:
-            c1.markdown(f":orange[:material/person:] **Profil** · fehlt: {', '.join(missing[:2])}")
-        else:
-            c1.markdown(":green[:material/check_circle:] **Profil** vollständig" +
-                        (f" · Lebenslauf: {prof['cv_filename']}" if prof["cv_filename"] else ""))
-        if c1.button("Profil öffnen", key="strip_profile", icon=":material/arrow_forward:", type="tertiary"):
-            go("profile")
-        if models:
-            c2.markdown(f":green[:material/bolt:] **KI automatisch** · {models[0][0]['label']}")
-        else:
-            c2.markdown(":orange[:material/content_paste:] **KI per Kopieren & Einfügen**")
-            if auth_can_configure() and c2.button("Key eintragen", key="strip_setup", icon=":material/key:",
-                                                  type="tertiary"):
-                go("setup")
-        c3.markdown(f":material/folder_open: **{len(apps)} Bewerbung{'en' if len(apps) != 1 else ''}**"
-                    + (f" · {sent} versendet" if apps else " · noch keine"))
-        if apps and c3.button("Ansehen", key="strip_apps", icon=":material/arrow_forward:", type="tertiary"):
-            go("tracking")
-
-
-def auth_can_configure() -> bool:
-    from .. import auth
-    return auth.can_configure_ai(st.session_state.get("user"))
-
-
 def show_findings(findings: list[dict]) -> None:
     errors = [f for f in findings if f["level"] == "error"]
     warns = [f for f in findings if f["level"] == "warn"]

@@ -266,15 +266,25 @@ def test_profile_skills_as_chips_without_duplicates(env):
     assert {"label": "XING", "url": "https://www.xing.com/profile/Max"} in links
 
 
+def _job_text(at):
+    """Feld für den Anzeigentext (Umschalter „Link | Text einfügen“ bei Bedarf auf Text stellen)."""
+    box = next((t for t in at.text_area if t.key == "gen_text"), None)
+    if box is None:
+        at.session_state["gen_src"] = "Text einfügen"
+        _run(at)
+        box = next(t for t in at.text_area if t.key == "gen_text")
+    return box
+
+
 @pytest.mark.skipif(render.find_typst() is None and importlib.util.find_spec("typst") is None,
                                 reason="Typst nicht installiert")
 def test_full_generation_flow(env):
     uid = _user_with_profile()
     at = _login(_run(AppTest.from_file(APP, default_timeout=90)))
-    job = next(t for t in at.text_area if t.label.startswith("… oder Anzeigentext"))
+    job = _job_text(at)
     job.input("Frontend Developer (m/w/d) bei Lumora GmbH in Köln. Aufgaben: Vue.js, TypeScript, Performance. "
               "Bitte nenne deine Gehaltsvorstellung.")
-    next(t for t in at.text_area if t.label.startswith("Zusätzliche Skills")).input("Figma")
+    next(t for t in at.text_area if t.key == "gen_extra").input("Figma")
     _btn(at, "Bewerbung erstellen").click()
     _run(at)
     assert at.session_state.gen_step == "review", [e.value for e in at.error]
@@ -328,7 +338,7 @@ def test_daily_limit(env):
     (env["tmp"] / "branding.json").write_text(json.dumps({"daily_limit_per_user": 1}))
     db.log_usage(uid, "generate", "fake-1", 100)
     at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
-    next(t for t in at.text_area if t.label.startswith("… oder Anzeigentext")).input("Stellenanzeige " * 20)
+    _job_text(at).input("Stellenanzeige " * 20)
     _btn(at, "Bewerbung erstellen").click()
     _run(at)
     assert at.session_state.gen_step == "manual"           # Limit erreicht → Abo-Modus statt Abbruch
@@ -362,7 +372,7 @@ JOB = ("Frontend Developer (m/w/d) bei Lumora GmbH in Köln. Aufgaben: Vue.js, T
 
 
 def _start_generation(at):
-    next(t for t in at.text_area if t.label.startswith("… oder Anzeigentext")).input(JOB)
+    _job_text(at).input(JOB)
     _btn(at, "Bewerbung erstellen").click()
     return _run(at)
 
@@ -377,8 +387,9 @@ def test_without_api_key_uses_chat_mode(env, monkeypatch):
     monkeypatch.delenv("FAKE_KEY")                      # keine KI-API eingerichtet
     _user_with_profile()
     at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
-    assert any("Ohne API-Key" in c.value for c in at.caption)          # vorab erklärt, wie es ohne Key geht
-    assert any("KI per Kopieren" in m.value for m in at.markdown)      # Statusleiste
+    assert any("Ohne eingerichtete KI" in c.value for c in at.caption)  # vorab erklärt, wie es ohne Key geht
+    shown = [b.label for b in at.sidebar.button] + [c.value for c in at.sidebar.caption]
+    assert any("KI: Kopieren & Einfügen" in x for x in shown)               # Status in der Seitenleiste
     _start_generation(at)
     assert at.session_state.gen_step == "manual"
     prompt = next(c.value for c in at.code)
@@ -602,7 +613,7 @@ def test_job_search_rating_and_apply(env, monkeypatch):
     next(b for b in at.button if b.key == "apply_R2").click()
     _run(at)
     assert at.session_state.page == "generate"
-    assert next(t for t in at.text_area if t.label.startswith("… oder Anzeigentext")).value == texts["R2"]
+    assert _job_text(at).value == texts["R2"]
     assert at.session_state.gen_url == jobs[1]["url"]
 
 
@@ -727,7 +738,7 @@ def test_review_shows_ats_check_and_adds_profile_skill(env, monkeypatch):
         {"term": "Vue.js", "profile": ""}, {"term": "Liquid", "profile": "Liquid"}])
     _user_with_profile()
     at = _login(_run(AppTest.from_file(APP, default_timeout=90)))
-    next(t for t in at.text_area if t.label.startswith("… oder Anzeigentext")).input(
+    _job_text(at).input(
         "Frontend Developer (m/w/d) bei Lumora GmbH in Köln. Shopify, Liquid, Tailwind CSS und Vue.js.")
     _btn(at, "Bewerbung erstellen").click()
     _run(at)

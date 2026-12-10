@@ -12,12 +12,13 @@ from .. import attachments, ats, bridge, db, generate, llm, mailer, quality, ren
 from ..profile import EMPLOYMENT_TYPES, add_skills, default_employment_type, is_profile_usable
 from ..scrape import ScrapeError, scrape_url
 from .common import (branding, chat_bridge, check_limit, fallback_chain, fmt_tokens, go, model_picker,
-                     notify_switch, record_usage, report_url, show_findings, status_strip, uid)
+                     notify_switch, record_usage, report_url, show_findings, uid)
 
 GEN_KEYS = ("gen_step", "gen", "gen_pdf", "gen_app_id", "gen_factcheck", "gen_manual", "repair_manual",
             "gen_sent", "gen_mail_to", "gen_mail_subject", "gen_mail_body", "gen_mail_copy", "gen_saved",
             "gen_format", "gen_attach")
 MANUAL_LABEL = "Gemini/ChatGPT (Abo-Modus)"
+SRC_LINK, SRC_TEXT = "Link", "Text einfügen"   # Umschalter für die Stellenanzeige
 SWITCH = "Kein Problem – weiter geht es kostenlos mit deinem Gemini- oder ChatGPT-Konto."
 
 
@@ -51,7 +52,6 @@ def render_page() -> None:
 # ---------------------------------------------------------------------------
 def _input() -> None:
     st.title("Neue Bewerbung")
-    status_strip()
     prof = db.get_profile(uid())
     profile = prof["data"]
     missing = is_profile_usable(profile)
@@ -61,36 +61,51 @@ def _input() -> None:
         if st.button("Zum Profil", type="primary", icon=":material/arrow_forward:"):
             go("profile")
         return
+    st.write("Füge die Stellenanzeige ein – SmartResume schreibt Anschreiben und Lebenslauf passend dazu.")
 
-    picked = model_picker()
-    if picked is None:
-        st.caption(":material/info: Ohne API-Key erstellst du die Bewerbung kostenlos über dein Gemini- oder "
-                   "ChatGPT-Konto: Auftrag kopieren, dort einfügen, Antwort zurückkopieren – fertig ist das PDF.")
+    # Link und Text behalten ihren Inhalt, auch wenn das Feld gerade ausgeblendet ist (Umschalter unten)
+    for k in ("gen_url", "gen_text"):
+        st.session_state[k] = st.session_state.get(k, "")
+    st.session_state.setdefault("gen_src", SRC_TEXT if st.session_state["gen_text"].strip() else SRC_LINK)
     prefs = db.get_user_settings(uid()).get("gen_prefs") or {}
-    # Zuletzt gewählte Beschäftigungsart merken; ohne Vorgabe: Werkstudent, wenn ein Studium im Profil steht.
-    # (Kann auch von „Jobs finden“ vorbelegt sein.)
-    st.session_state.setdefault("gen_etype", default_employment_type(profile, prefs))
-    etype = st.segmented_control("Beschäftigungsart", EMPLOYMENT_TYPES, key="gen_etype") or "Vollzeit"
-    if etype == "Werkstudent" and not profile["preferences"]["student_status"]:
-        st.caption(":material/lightbulb: Tipp: Trage im Profil unter *Wünsche & Stil* dein Studium ein – das ist bei "
-                   "Werkstudentenstellen das wichtigste Argument.")
-    if etype in ("Teilzeit", "Werkstudent", "Minijob") and not profile["preferences"]["hours_per_week"]:
-        st.caption(":material/lightbulb: Tipp: Gewünschte Wochenstunden im Profil eintragen, dann können sie genannt werden.")
+    with st.container(border=True, key="gen_job"):
+        src = st.segmented_control("Stellenanzeige", [SRC_LINK, SRC_TEXT], key="gen_src") or SRC_LINK
+        if src == SRC_LINK:
+            st.text_input("Link zur Stellenanzeige", placeholder="https://www.stepstone.de/…", key="gen_url",
+                          label_visibility="collapsed")
+            st.caption("Klappt der Link nicht (z. B. Login nötig), wechsle zu „Text einfügen“ und kopiere die Anzeige "
+                       "aus dem Browser hinein (Strg+A, Strg+C).")
+        else:
+            st.text_area("Anzeigentext", height=220, key="gen_text", label_visibility="collapsed",
+                         placeholder="Text der Stellenanzeige hier einfügen – Menüs oder Werbung drumherum stören nicht.")
+        # Zuletzt gewählte Beschäftigungsart merken; ohne Vorgabe: Werkstudent, wenn ein Studium im Profil steht.
+        # (Kann auch von „Jobs finden“ vorbelegt sein.)
+        st.session_state.setdefault("gen_etype", default_employment_type(profile, prefs))
+        etype = st.segmented_control("Beschäftigungsart", EMPLOYMENT_TYPES, key="gen_etype") or "Vollzeit"
+        if etype == "Werkstudent" and not profile["preferences"]["student_status"]:
+            st.caption(":material/lightbulb: Tipp: Trage im Profil unter *Wünsche & Stil* dein Studium ein – das ist "
+                       "bei Werkstudentenstellen das wichtigste Argument.")
+        if etype in ("Teilzeit", "Werkstudent", "Minijob") and not profile["preferences"]["hours_per_week"]:
+            st.caption(":material/lightbulb: Tipp: Gewünschte Wochenstunden im Profil eintragen, dann können sie "
+                       "genannt werden.")
+    job_url, job_text = st.session_state["gen_url"], st.session_state["gen_text"]
+    if src == SRC_LINK:
+        job_text = ""                      # ausgeblendeter Text zählt nicht – sonst wüsste niemand, was gilt
+    else:
+        job_url = job_url if job_text.strip() else ""
 
-    job_url = st.text_input("Link zur Stellenanzeige", placeholder="https://www.stepstone.de/…", key="gen_url")
-    job_text = st.text_area("… oder Anzeigentext einfügen", height=200, key="gen_text",
-                            placeholder="Wird der Link nicht gelesen (z.B. Login nötig), hier den Text einfügen.")
-    extra = st.text_area("Zusätzliche Skills / Infos für diese Bewerbung (optional)", height=70, key="gen_extra",
-                         placeholder="z.B. Figma, Docker, Führerschein Klasse B – nur was wirklich stimmt")
-    have = {i.lower() for s in profile["skills"] for i in s["items"]}
-    known = [x for x in generate._parse_extra_skills(extra) if x.lower() in have]
-    if known:
-        st.caption("Schon in deinem Profil: " + ", ".join(known) + " – wird nicht doppelt aufgeführt.")
-    keep_extra = st.checkbox("Neue Skills dauerhaft in mein Profil übernehmen", key="gen_keep_extra",
-                             disabled=not extra.strip())
-    focus = st.text_input("Schwerpunkt (optional)", key="gen_focus",
-                          placeholder="z.B. 'Betone meine Erfahrung im Kundenservice'")
-    with st.expander("Optionen"):
+    with st.expander("Weitere Angaben (optional)", icon=":material/tune:",
+                     expanded=bool(st.session_state.get("gen_extra") or st.session_state.get("gen_focus"))):
+        extra = st.text_area("Zusätzliche Skills / Infos für diese Bewerbung", height=70, key="gen_extra",
+                             placeholder="z.B. Figma, Docker, Führerschein Klasse B – nur was wirklich stimmt")
+        have = {i.lower() for s in profile["skills"] for i in s["items"]}
+        known = [x for x in generate._parse_extra_skills(extra) if x.lower() in have]
+        if known:
+            st.caption("Schon in deinem Profil: " + ", ".join(known) + " – wird nicht doppelt aufgeführt.")
+        keep_extra = st.checkbox("Neue Skills dauerhaft in mein Profil übernehmen", key="gen_keep_extra",
+                                 disabled=not extra.strip())
+        focus = st.text_input("Schwerpunkt", key="gen_focus",
+                              placeholder="z.B. 'Betone meine Erfahrung im Kundenservice'")
         c1, c2 = st.columns(2)
         show_photo = c1.toggle("Foto auf dem Deckblatt", value=bool(prof["photo"]), disabled=not prof["photo"],
                                key="gen_photo")
@@ -101,9 +116,15 @@ def _input() -> None:
         st.session_state.setdefault("gen_autofix", prefs.get("auto_fix", True))
         auto_fix = c2.toggle("Regelverstöße automatisch korrigieren", key="gen_autofix",
                              help="Bei harten Fehlern (erfundene Zahlen, Platzhalter …) überarbeitet die KI "
-                                  "das Anschreiben einmal gezielt. Kostet nur dann zusätzliche Tokens.")
+                                  "das Anschreiben gezielt. Kostet nur dann zusätzliche Tokens.")
+        picked = model_picker()
 
-    if not st.button("Bewerbung erstellen", type="primary", use_container_width=True, icon=":material/edit_document:"):
+    clicked = st.button("Bewerbung erstellen", type="primary", use_container_width=True,
+                        icon=":material/edit_document:")
+    if picked is None:
+        st.caption(":material/info: Ohne eingerichtete KI geht es kostenlos über dein Gemini- oder ChatGPT-Konto: "
+                   "Auftrag kopieren, dort einfügen, Antwort zurückkopieren.")
+    if not clicked:
         return
     settings = db.get_user_settings(uid())
     settings["gen_prefs"] = {"employment_type": etype, "bullets": bullets, "auto_fix": auto_fix}
@@ -116,13 +137,13 @@ def _input() -> None:
                 final_text = scrape_url(job_url.strip())
             except ScrapeError as e:
                 st.error(f"{e}\n\n**So geht's:** Anzeige im Browser öffnen → **Strg+A** (alles markieren) → "
-                         "**Strg+C** (kopieren) → oben ins Feld **„… oder Anzeigentext einfügen“** einfügen → "
+                         "**Strg+C** (kopieren) → oben auf **„Text einfügen“** umschalten und einfügen → "
                          "nochmal auf **„Bewerbung erstellen“**. Überflüssiger Text (Menü, Werbung) stört nicht.")
                 return
     if job_text.strip():
         final_text = (final_text + "\n\n" + job_text.strip()).strip() if final_text else job_text.strip()
     if len(final_text) < 80:
-        st.error("Bitte einen Link oder den Text der Stellenanzeige angeben.")
+        st.error("Bitte den Link oder den Text der Stellenanzeige angeben.")
         return
 
     if keep_extra and extra.strip():
