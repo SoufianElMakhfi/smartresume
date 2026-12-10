@@ -825,3 +825,35 @@ def test_info_page_has_privacy_report_and_licenses(env):
     assert "Unpassenden KI-Inhalt melden" in links
     assert any("Datenschutzerklärung" in e.label for e in at.expander)
     assert any("Affero" in m.value for m in at.markdown)
+
+
+def test_onboarding_guides_through_first_steps(env, monkeypatch):
+    monkeypatch.delenv("FAKE_KEY")                                 # noch keine KI → Schritt 2 offen
+    uid = db.create_user("anna@example.com", is_admin=True)       # darf KI einrichten → drei Schritte
+    at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
+    from smartresume.ui import onboarding
+    assert [s["done"] for s in onboarding.steps(db.get_user(uid))] == [False, False, False]
+    assert not any(b.key == "onboarding_next" for b in at.button)     # schon auf der Profilseite
+
+    from smartresume.profile import from_legacy_master
+    db.save_profile(uid, data=from_legacy_master(json.loads(SAMPLE.read_text("utf-8"))))
+    at = _login(_run(AppTest.from_file(APP, default_timeout=60)))   # neue Sitzung mit fertigem Profil
+    at.session_state.page = "profile"
+    _run(at)
+    nxt = next(b for b in at.button if b.key == "onboarding_next")
+    assert nxt.label == "Weiter: KI wählen"
+    nxt.click()
+    _run(at)
+    assert at.session_state.page == "setup"
+    assert db.get_user_settings(uid)["ai_seen"] is True               # angesehen = erledigt
+    assert next(b for b in at.button if b.key == "onboarding_next").label == "Weiter: Erste Bewerbung erstellen"
+    next(b for b in at.button if b.key == "onboarding_hide").click()
+    _run(at)
+    assert not any(b.key.startswith("onboarding") for b in at.button if b.key)
+
+
+def test_onboarding_hidden_once_first_application_exists(env):
+    uid = _user_with_profile()
+    db.save_application(uid, "Lumora GmbH", "Koch", "Vollzeit", "Text", "", b"%PDF", {}, status="Erstellt")
+    at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
+    assert not any(b.key == "onboarding_hide" for b in at.button)

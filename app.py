@@ -385,6 +385,11 @@ def _main() -> None:
         if BR["footer"]:
             st.caption(BR["footer"])
 
+    from smartresume.ui import onboarding
+    if st.session_state.page == "setup":
+        onboarding.mark_ai_seen()
+    if st.session_state.page in {"generate", "jobs", "tracking", "profile", "setup"}:
+        onboarding.render(st.session_state.page)
     {"generate": generate_page.render_page, "jobs": jobs_page.render, "profile": profile_page.render, "tracking": tracking_page.render,
      "settings": settings_page.render, "setup": setup_page.render,
      "admin": admin_page.render, "info": info_page.render}[st.session_state.page]()
