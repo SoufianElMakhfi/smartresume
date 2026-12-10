@@ -58,6 +58,75 @@ def _cover_text(cl: dict) -> str:
     return "\n".join(cl.get(k, "") for k in ("p1", "p2", "p3", "p4"))
 
 
+# Erfundene Kenntnisse: Begriffe aus der Anzeige, die das Profil NICHT belegt, darf das Anschreiben nicht als
+# vorhanden darstellen. Nur Substantive/Kürzel zählen (Adjektive wie „lösungsorientiert“ sind Arbeitsweise, kein Fakt).
+_GENERIC_NOUNS = {
+    "umgang", "kenntnis", "kenntnisse", "erfahrung", "erfahrungen", "berufserfahrung", "ausbildung", "studium",
+    "auftreten", "vorteil", "aufgabe", "aufgaben", "profil", "bereich", "team", "teams", "abstimmung", "arbeit",
+    "arbeitsweise", "fähigkeit", "fähigkeiten", "sprache", "sprachen", "wort", "schrift", "zeitpunkt", "stelle",
+    "position", "unternehmen", "firma", "kunde", "kunden", "tätigkeit", "tätigkeiten", "praxis", "verantwortung",
+    "system", "systeme", "tool", "tools", "einsatz", "bearbeitung", "erstellung", "pflege", "betreuung", "m/w/d",
+}
+_NEGATION_RE = re.compile(
+    r"\bnicht\b|\bkein\w*|einarbeit|einzuarbeiten|einstieg|erlern|zu lernen|kennenlernen|kennenzulernen|"
+    r"vertraut (?:zu )?machen|aneign|anzueignen|freue mich|möchte|würde|künftig|zukünftig|ausbauen|vertiefen",
+    re.IGNORECASE)
+_FIRST_PERSON_RE = re.compile(r"\b(ich|mein\w*|mir|mich)\b", re.IGNORECASE)
+_WORD_RE = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß0-9]*")
+
+
+def _stem(w: str) -> str:
+    w = w.lower()
+    for suf in ("en", "er", "es", "e", "n", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            return w[: -len(suf)]
+    return w
+
+
+def _word_matches(word: str, term: str) -> bool:
+    """„Angeboten“ ~ „Angebote“, „Datenpflege“ ~ „Pflege“, „SAP-Kenntnisse“ ~ „SAP“ (Bindestrich trennt vorher)."""
+    if term.isupper():                      # Kürzel: nur exakt (sonst passt „sap“ in „Saphir“)
+        return word == term
+    w, t = _stem(word), _stem(term)
+    return w == t or (len(t) >= 5 and (w.startswith(t) or w.endswith(t)))
+
+
+def _candidate_terms(term: str) -> list[str]:
+    out = []
+    for tok in _WORD_RE.findall(term or ""):
+        if tok.isupper() and 2 <= len(tok) <= 6:
+            out.append(tok)
+        elif tok[0].isupper() and len(tok) >= 4 and tok.lower() not in _GENERIC_NOUNS:
+            out.append(tok)
+    return out
+
+
+def unsupported_claims(letter: str, keywords: list[dict], job_text: str, source: str) -> list[tuple[str, str]]:
+    """(Begriff, Satz) für jeden Satz, in dem das Anschreiben eine im Profil fehlende Kenntnis als vorhanden darstellt.
+    Kandidaten: Stichwörter ohne Profilbeleg + Tool-Kürzel der Anzeige (SAP, ERP, CRM …), die im Profil nicht stehen."""
+    cands: list[str] = []
+    for k in keywords or []:
+        if not k.get("profile"):
+            cands += _candidate_terms(k.get("term", ""))
+    cands += [t for t in re.findall(r"\b[A-ZÄÖÜ]{2,6}\b", job_text or "") if t not in ("GMBH", "AG", "KG")]
+    src_words = _WORD_RE.findall(source or "")
+    seen, terms = set(), []
+    for c in cands:
+        if c.lower() in seen or any(_word_matches(w, c) for w in src_words):
+            continue                         # schon geprüft oder doch im Profil belegt
+        seen.add(c.lower())
+        terms.append(c)
+    hits = []
+    for sent in re.split(r"(?<=[.!?;])\s+", letter or ""):
+        if not _FIRST_PERSON_RE.search(sent) or _NEGATION_RE.search(sent):
+            continue
+        words = _WORD_RE.findall(sent)
+        for t in terms:
+            if any(_word_matches(w, t) for w in words):
+                hits.append((t, sent.strip()))
+    return hits
+
+
 def check_application(structured: dict, profile: dict, job_text: str = "", extra_info: str = "",
                       max_bullet_chars: int = 80) -> list[dict]:
     findings: list[dict] = []
@@ -130,6 +199,15 @@ def check_application(structured: dict, profile: dict, job_text: str = "", extra
         if re.search(r"noch nicht|keine erfahrung|bisher nicht", s) and \
                 re.search(r"erschlossen|erlernt|gelernt|eingearbeitet|angeeignet|beherrsche", s):
             add("error", f"Widerspruch – fehlende Kenntnis wird als bereits erlernt dargestellt: „{sent[:90]}…“")
+    # 6a) Erfundene Kenntnisse (Begriff aus der Anzeige, im Profil nicht belegt, aber als vorhanden dargestellt)
+    from .profile import compact_profile_text
+    source = compact_profile_text(profile) + "\n" + (extra_info or "")
+    reported = set()
+    for term, sent in unsupported_claims(letter, structured.get("keywords") or [], job_text, source):
+        if term.lower() not in reported:
+            reported.add(term.lower())
+            add("error", f"Nicht belegt: „{term}“ wird als vorhandene Kenntnis/Erfahrung dargestellt, steht aber nicht "
+                         f"im Profil („{sent[:80]}…“) – streichen oder ehrlich als Lernfeld formulieren.")
     if low.count("gehaltsvorstellung") > 1:
         add("warn", "Gehaltsvorstellung wird doppelt genannt.")
 

@@ -175,6 +175,31 @@ def test_contradiction_learned_missing_skill(profile):
     assert not any("Widerspruch" in x["msg"] for x in quality.check_application(s, profile))
 
 
+def test_unsupported_skill_claims_are_blocking(profile):
+    """Live-Test 12/2026: Qwen3 behauptete SAP-Kenntnisse, Gemma „Erstellung von Angeboten“ – beides nicht im Profil."""
+    s = generate.assemble(json.loads(json.dumps(AI_ANSWER)), profile, "Vollzeit")
+    s["keywords"] = [{"term": "SAP-Kenntnisse", "profile": ""},
+                     {"term": "Erstellung von Angeboten", "profile": ""},
+                     {"term": "React", "profile": "React"}]
+    job = "Ihre Aufgaben: Datenpflege im ERP-System (SAP), Erstellung von Angeboten. React von Vorteil."
+    s["cover_letter"]["p2"] = "Mit meiner Sicherheit im Umgang mit SAP bringe ich die nötigen Qualitäten mit."
+    s["cover_letter"]["p3"] = "Die Erstellung von Angeboten gehört zu meiner bisherigen Tätigkeit."
+    msgs = quality.blocking_problems(quality.check_application(s, profile, job_text=job))
+    assert any("„SAP“" in m for m in msgs) and any("„Angeboten“" in m for m in msgs)
+
+    # Ehrlich benannte Lücke, Bezug auf die Stelle und belegte Kenntnis bleiben unbeanstandet
+    s["cover_letter"]["p2"] = "Mit SAP habe ich noch nicht gearbeitet; meine Erfahrung mit Jira erleichtert mir den Einstieg."
+    s["cover_letter"]["p3"] = "Die Erstellung von Angeboten ist eine zentrale Aufgabe dieser Stelle. Ich entwickle React-Komponenten."
+    assert not any("Nicht belegt" in x["msg"] for x in quality.check_application(s, profile, job_text=job))
+
+
+def test_unsupported_claims_ignore_terms_found_in_profile(profile):
+    """Ordnet die KI einen Begriff falsch als fehlend ein, der doch im Profil steht, wird nichts gemeldet."""
+    hits = quality.unsupported_claims("Ich habe den Shopify-Shop betreut.", [{"term": "Shopify", "profile": ""}],
+                                      "", "Betreuung des Shopify-Shops")
+    assert hits == []
+
+
 def test_salary_and_start_are_deterministic(profile):
     profile["preferences"].update(salary_expectation="39.000–42.000 € brutto jährlich", availability="sofort")
     job = "Bitte nenne uns deine Gehaltsvorstellung sowie deinen frühestmöglichen Eintrittstermin."
