@@ -1,0 +1,105 @@
+[34m0.00.192.297[0m [32mI [0msrv  llama_server: initializing ...
+[34m0.00.192.308[0m [32mI [0mcmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+[34m0.00.192.597[0m [32mI [0msrv  init_listene: The UI is disabled
+[34m0.00.192.602[0m [32mI [0msrv  init_listene: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+[34m0.00.202.943[0m [32mI [0msrv    load_model: loading model 'E:\Projekte\smartresume\models\gemma-4-E4B-it-Q4_0.gguf'
+[34m0.01.286.265[0m [35mW load: control-looking token:     50 '<|tool_response>' was not control-type; this is probably a bug in the model. its type will be overridden[0m
+[34m0.01.286.336[0m [35mW load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden[0m
+[34m0.01.345.887[0m [35mW load: '</s>' is a normal token here, removing it from EOG list[0m
+[34m0.04.308.969[0m [32mI [0mcmn          init: llama threadpool init, n_threads = 6
+[34m0.04.427.557[0m [32mI [0msrv    load_model: initializing, n_slots = 1, n_ctx_slot = 12288, kv_unified = 'false'
+[34m0.04.434.502[0m [32mI [0msrv  server_run_i: model loaded
+[34m0.04.438.959[0m [32mI [0msrv  server_on_li: listening on http://127.0.0.1:28421
+[34m0.04.519.660[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+[34m0.04.519.706[0m [32mI [0mslot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+[34m0.04.721.178[0m [32mI [0mslot print_timing: id  0 | task 0 | prompt eval time =      82.72 ms /    24 tokens (    3.45 ms per token,   290.14 tokens per second)
+[34m0.04.721.185[0m [32mI [0mslot print_timing: id  0 | task 0 |        eval time =     118.72 ms /    10 tokens (   13.19 ms per token,    75.81 tokens per second)
+[34m0.04.721.187[0m [32mI [0mslot print_timing: id  0 | task 0 |       total time =     201.44 ms /    34 tokens
+[34m0.04.721.188[0m [32mI [0mslot print_timing: id  0 | task 0 |    graphs reused =          9
+[34m0.04.721.189[0m [32mI [0mslot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m0.04.721.215[0m [32mI [0mslot      release: id  0 | task 0 | stop processing: n_tokens = 33, truncated = 0
+[34m0.04.730.221[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 33, t_last = 4530305
+[34m0.04.732.649[0m [32mI [0mslot launch_slot_: id  0 | task 13 | processing task, is_child = 0
+[34m0.08.239.303[0m [32mI [0mslot print_timing: id  0 | task 13 | n_gen =    240, tg =  79.36 t/s, tg_3s =  79.69 t/s
+[34m0.11.241.161[0m [32mI [0mslot print_timing: id  0 | task 13 | n_gen =    474, tg =  78.65 t/s, tg_3s =  77.95 t/s
+[34m0.14.253.528[0m [32mI [0mslot print_timing: id  0 | task 13 | n_gen =    705, tg =  78.00 t/s, tg_3s =  76.68 t/s
+[34m0.17.262.738[0m [32mI [0mslot print_timing: id  0 | task 13 | n_gen =    942, tg =  78.19 t/s, tg_3s =  78.76 t/s
+[34m0.19.984.836[0m [32mI [0mslot print_timing: id  0 | task 13 | prompt eval time =     494.86 ms /  2569 tokens (    0.19 ms per token,  5191.34 tokens per second)
+[34m0.19.984.842[0m [32mI [0mslot print_timing: id  0 | task 13 |        eval time =   14757.30 ms /  1157 tokens (   12.77 ms per token,    78.33 tokens per second)
+[34m0.19.984.843[0m [32mI [0mslot print_timing: id  0 | task 13 |       total time =   15252.16 ms /  3726 tokens
+[34m0.19.984.844[0m [32mI [0mslot print_timing: id  0 | task 13 |    graphs reused =       1160
+[34m0.19.984.845[0m [32mI [0mslot print_timing: id  0 | task 13 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m0.19.985.048[0m [32mI [0mslot      release: id  0 | task 13 | stop processing: n_tokens = 3725, truncated = 0
+[34m0.20.011.580[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 3725, t_last = 19794140
+[34m0.20.051.051[0m [32mI [0mslot launch_slot_: id  0 | task 1174 | processing task, is_child = 0
+[34m0.23.327.728[0m [32mI [0mslot print_timing: id  0 | task 1174 | n_gen =    240, tg =  79.62 t/s, tg_3s =  79.95 t/s
+[34m0.23.603.118[0m [32mI [0mslot print_timing: id  0 | task 1174 | prompt eval time =     274.92 ms /  1133 tokens (    0.24 ms per token,  4121.14 tokens per second)
+[34m0.23.603.127[0m [32mI [0mslot print_timing: id  0 | task 1174 |        eval time =    3277.11 ms /   262 tokens (   12.56 ms per token,    79.64 tokens per second)
+[34m0.23.603.129[0m [32mI [0mslot print_timing: id  0 | task 1174 |       total time =    3552.04 ms /  1395 tokens
+[34m0.23.603.130[0m [32mI [0mslot print_timing: id  0 | task 1174 |    graphs reused =       1419
+[34m0.23.603.131[0m [32mI [0mslot print_timing: id  0 | task 1174 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m0.23.603.252[0m [32mI [0mslot      release: id  0 | task 1174 | stop processing: n_tokens = 1394, truncated = 0
+[34m0.23.610.249[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.119 (> 0.100 thold), f_keep = 0.080
+[34m0.23.640.104[0m [32mI [0mslot launch_slot_: id  0 | task 1440 | processing task, is_child = 0
+[34m0.26.873.902[0m [32mI [0mslot print_timing: id  0 | task 1440 | n_gen =    241, tg =  79.73 t/s, tg_3s =  80.06 t/s
+[34m0.27.124.239[0m [32mI [0mslot print_timing: id  0 | task 1440 | prompt eval time =     223.46 ms /   844 tokens (    0.26 ms per token,  3776.98 tokens per second)
+[34m0.27.124.246[0m [32mI [0mslot print_timing: id  0 | task 1440 |        eval time =    3260.65 ms /   261 tokens (   12.54 ms per token,    79.74 tokens per second)
+[34m0.27.124.247[0m [32mI [0mslot print_timing: id  0 | task 1440 |       total time =    3484.11 ms /  1105 tokens
+[34m0.27.124.248[0m [32mI [0mslot print_timing: id  0 | task 1440 |    graphs reused =       1677
+[34m0.27.124.249[0m [32mI [0mslot print_timing: id  0 | task 1440 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m0.27.124.315[0m [32mI [0mslot      release: id  0 | task 1440 | stop processing: n_tokens = 1202, truncated = 0
+[34m0.27.133.654[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 1202, t_last = 26933405
+[34m0.27.169.581[0m [32mI [0mslot launch_slot_: id  0 | task 1705 | processing task, is_child = 0
+[34m0.30.224.295[0m [32mI [0mslot print_timing: id  0 | task 1705 | n_gen =    237, tg =  78.54 t/s, tg_3s =  78.87 t/s
+[34m0.33.231.268[0m [32mI [0mslot print_timing: id  0 | task 1705 | n_gen =    476, tg =  79.01 t/s, tg_3s =  79.48 t/s
+[34m0.36.232.793[0m [32mI [0mslot print_timing: id  0 | task 1705 | n_gen =    711, tg =  78.77 t/s, tg_3s =  78.29 t/s
+[34m0.39.244.039[0m [32mI [0mslot print_timing: id  0 | task 1705 | n_gen =    945, tg =  78.51 t/s, tg_3s =  77.71 t/s
+[34m0.42.197.896[0m [32mI [0mslot print_timing: id  0 | task 1705 | prompt eval time =      49.80 ms /     5 tokens (    9.96 ms per token,   100.41 tokens per second)
+[34m0.42.197.901[0m [32mI [0mslot print_timing: id  0 | task 1705 |        eval time =   14978.46 ms /  1174 tokens (   12.77 ms per token,    78.31 tokens per second)
+[34m0.42.197.902[0m [32mI [0mslot print_timing: id  0 | task 1705 |       total time =   15028.26 ms /  1179 tokens
+[34m0.42.197.903[0m [32mI [0mslot print_timing: id  0 | task 1705 |    graphs reused =       2844
+[34m0.42.197.904[0m [32mI [0mslot print_timing: id  0 | task 1705 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m0.42.198.062[0m [32mI [0mslot      release: id  0 | task 1705 | stop processing: n_tokens = 3742, truncated = 0
+[34m0.42.205.970[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 3742, t_last = 42007153
+[34m0.42.265.722[0m [32mI [0mslot launch_slot_: id  0 | task 2881 | processing task, is_child = 0
+[34m0.45.500.342[0m [32mI [0mslot print_timing: id  0 | task 2881 | n_gen =    238, tg =  78.88 t/s, tg_3s =  79.22 t/s
+[34m0.45.673.635[0m [32mI [0mslot print_timing: id  0 | task 2881 | prompt eval time =     230.13 ms /   945 tokens (    0.24 ms per token,  4106.32 tokens per second)
+[34m0.45.673.640[0m [32mI [0mslot print_timing: id  0 | task 2881 |        eval time =    3177.76 ms /   252 tokens (   12.66 ms per token,    78.99 tokens per second)
+[34m0.45.673.641[0m [32mI [0mslot print_timing: id  0 | task 2881 |       total time =    3407.89 ms /  1197 tokens
+[34m0.45.673.642[0m [32mI [0mslot print_timing: id  0 | task 2881 |    graphs reused =       3093
+[34m0.45.673.643[0m [32mI [0mslot print_timing: id  0 | task 2881 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m0.45.673.697[0m [32mI [0mslot      release: id  0 | task 2881 | stop processing: n_tokens = 1196, truncated = 0
+[34m0.45.683.459[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 1196, t_last = 45482787
+[34m0.45.736.533[0m [32mI [0mslot launch_slot_: id  0 | task 3137 | processing task, is_child = 0
+[34m0.48.799.337[0m [32mI [0mslot print_timing: id  0 | task 3137 | n_gen =    241, tg =  79.80 t/s, tg_3s =  80.13 t/s
+[34m0.51.802.795[0m [32mI [0mslot print_timing: id  0 | task 3137 | n_gen =    489, tg =  81.19 t/s, tg_3s =  82.57 t/s
+[34m0.54.813.966[0m [32mI [0mslot print_timing: id  0 | task 3137 | n_gen =    732, tg =  81.02 t/s, tg_3s =  80.70 t/s
+[34m0.57.817.601[0m [32mI [0mslot print_timing: id  0 | task 3137 | n_gen =    970, tg =  80.58 t/s, tg_3s =  79.24 t/s
+[34m1.00.823.814[0m [32mI [0mslot print_timing: id  0 | task 3137 | n_gen =   1217, tg =  80.89 t/s, tg_3s =  82.16 t/s
+[34m1.01.170.124[0m [32mI [0mslot print_timing: id  0 | task 3137 | prompt eval time =      55.31 ms /     5 tokens (   11.06 ms per token,    90.40 tokens per second)
+[34m1.01.170.129[0m [32mI [0mslot print_timing: id  0 | task 3137 |        eval time =   15378.26 ms /  1246 tokens (   12.35 ms per token,    80.96 tokens per second)
+[34m1.01.170.130[0m [32mI [0mslot print_timing: id  0 | task 3137 |       total time =   15433.57 ms /  1251 tokens
+[34m1.01.170.131[0m [32mI [0mslot print_timing: id  0 | task 3137 |    graphs reused =       4332
+[34m1.01.170.131[0m [32mI [0mslot print_timing: id  0 | task 3137 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m1.01.170.253[0m [32mI [0mslot      release: id  0 | task 3137 | stop processing: n_tokens = 3814, truncated = 0
+[34m1.01.179.400[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 3814, t_last = 60979343
+[34m1.01.250.285[0m [32mI [0mslot launch_slot_: id  0 | task 4385 | processing task, is_child = 0
+[34m1.05.749.260[0m [32mI [0mslot print_timing: id  0 | task 4385 | n_gen =    242, tg =  80.02 t/s, tg_3s =  80.35 t/s
+[34m1.06.273.053[0m [32mI [0mslot print_timing: id  0 | task 4385 | prompt eval time =    1487.23 ms /   543 tokens (    2.74 ms per token,   365.11 tokens per second)
+[34m1.06.273.060[0m [32mI [0mslot print_timing: id  0 | task 4385 |        eval time =    3535.51 ms /   285 tokens (   12.45 ms per token,    80.33 tokens per second)
+[34m1.06.273.061[0m [32mI [0mslot print_timing: id  0 | task 4385 |       total time =    5022.74 ms /   828 tokens
+[34m1.06.273.062[0m [32mI [0mslot print_timing: id  0 | task 4385 |    graphs reused =       4614
+[34m1.06.273.064[0m [32mI [0mslot print_timing: id  0 | task 4385 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m1.06.273.134[0m [32mI [0mslot      release: id  0 | task 4385 | stop processing: n_tokens = 1255, truncated = 0
+[34m1.06.282.477[0m [32mI [0mslot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 1255, t_last = 66082224
+[34m1.06.299.039[0m [32mI [0mslot launch_slot_: id  0 | task 4673 | processing task, is_child = 0
+[34m1.09.631.857[0m [32mI [0mslot print_timing: id  0 | task 4673 | n_gen =    255, tg =  84.50 t/s, tg_3s =  84.84 t/s
+[34m1.12.641.887[0m [32mI [0mslot print_timing: id  0 | task 4673 | n_gen =    508, tg =  84.28 t/s, tg_3s =  84.05 t/s
+[34m1.15.646.771[0m [32mI [0mslot print_timing: id  0 | task 4673 | n_gen =    763, tg =  84.47 t/s, tg_3s =  84.86 t/s
+[34m1.18.648.519[0m [32mI [0mslot print_timing: id  0 | task 4673 | n_gen =   1007, tg =  83.68 t/s, tg_3s =  81.29 t/s
+[34m1.19.429.619[0m [32mI [0mslot print_timing: id  0 | task 4673 | prompt eval time =     327.05 ms /  1689 tokens (    0.19 ms per token,  5164.35 tokens per second)
+[34m1.19.429.625[0m [32mI [0mslot print_timing: id  0 | task 4673 |        eval time =   12803.50 ms /  1071 tokens (   11.97 ms per token,    83.57 tokens per second)
+[34m1.19.429.626[0m [32mI [0mslot print_timing: id  0 | task 4673 |       total time =   13130.55 ms /  2760 tokens
+[34m1.19.429.627[0m [32mI [0mslot print_timing: id  0 | task 4673 |    graphs reused =       5679
+[34m1.19.429.628[0m [32mI [0mslot print_timing: id  0 | task 4673 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[34m1.19.429.743[0m [32mI [0mslot      release: id  0 | task 4673 | stop processing: n_tokens = 2759, truncated = 0

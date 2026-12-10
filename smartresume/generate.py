@@ -14,6 +14,7 @@ from .profile import EMPLOYMENT_TYPES
 
 MAX_BULLET_CHARS = 80
 MAX_JOB_CHARS = 7000
+REPAIR_ROUNDS = 2      # automatische Korrektur: bleibt nach dem 1. Versuch ein Fehler, noch ein Anlauf
 
 _JUNK_LINE = re.compile(
     r"^(cookie|datenschutz|impressum|agb|anmelden|login|registrieren|teilen|share|merken|"
@@ -347,16 +348,20 @@ def generate_application(profile: dict, job_text: str, employment_type: str, mod
     job_text = clean_job_text(job_text)
 
     problems = quality.blocking_problems(findings)
-    if auto_repair and problems:
+    for _ in range(REPAIR_ROUNDS if auto_repair else 0):   # kleinere Modelle brauchen manchmal einen 2. Anlauf
+        if not problems:
+            break
         try:
             fixed = repair_cover_letter(structured, problems, profile, model_cfg, api_key)
-            result.input_tokens += fixed.input_tokens
-            result.output_tokens += fixed.output_tokens
-            apply_repair(structured, fixed.data)
-            result.findings = quality.check_application(structured, profile, job_text, extra_info, MAX_BULLET_CHARS)
-            result.repaired = True
         except llm.LLMError as e:
             result.log.append(f"Automatische Korrektur fehlgeschlagen: {e}")
+            break
+        result.input_tokens += fixed.input_tokens
+        result.output_tokens += fixed.output_tokens
+        apply_repair(structured, fixed.data)
+        result.findings = quality.check_application(structured, profile, job_text, extra_info, MAX_BULLET_CHARS)
+        result.repaired = True
+        problems = quality.blocking_problems(result.findings)
     return result
 
 

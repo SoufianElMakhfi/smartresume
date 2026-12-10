@@ -148,6 +148,18 @@ def test_generate_end_to_end_with_repair(profile, monkeypatch):
     assert "Werkstudent" in user and "Figma" in user and "Cookie" not in user
 
 
+def test_repair_gets_second_attempt(profile, monkeypatch):
+    """Live-Test 12/2026 (Gemma 4 E4B lokal): Der 1. Korrekturversuch ließ einen Fehler stehen."""
+    bad = json.loads(json.dumps(AI_ANSWER))
+    bad["cover_letter"]["p4"] = "Gerne nenne ich [Gehaltsvorstellung]."
+    still_bad = {"salutation": "Sehr geehrte Frau Weber,", "p1": "a", "p2": "b", "p3": "c", "p4": "Gerne [Gehalt]."}
+    fixed = dict(still_bad, p4="Ich freue mich auf ein Gespräch.")
+    calls = _fake(monkeypatch, [bad, still_bad, fixed])
+    res = generate.generate_application(profile, "Stelle", "Vollzeit", CFG, "key")
+    assert len(calls) == 3 and res.structured["cover_letter"]["p4"] == "Ich freue mich auf ein Gespräch."
+    assert not quality.blocking_problems(res.findings)
+
+
 def test_generate_no_repair_needed(profile, monkeypatch):
     calls = _fake(monkeypatch, [json.loads(json.dumps(AI_ANSWER))])
     res = generate.generate_application(profile, "Stelle", "Vollzeit", CFG, "key")
