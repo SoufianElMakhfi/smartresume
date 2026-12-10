@@ -1,6 +1,7 @@
-"""Einstellungen: Standardmodell, E-Mail-Versand, Daten & Sicherung, Konto."""
+"""Einstellungen in Reitern: E-Mail-Versand, Daten & Sicherung, Konto."""
 from __future__ import annotations
 
+import html
 import os
 import sys
 
@@ -13,33 +14,37 @@ from .common import available_models, branding, fmt_tokens, uid
 def render() -> None:
     st.title("Einstellungen")
     settings = db.get_user_settings(uid())
+    mail, data, account = st.tabs(["E-Mail-Versand", "Daten & Sicherung", "Konto"])
+    with mail:
+        _mail_section(settings)
+    with data:
+        _data_section()
+    with account:
+        _account_section(settings)
 
-    st.subheader("KI-Modell")
-    labels = [cfg["label"] for cfg, _ in available_models()]
-    if labels:
-        current = settings.get("default_model") or branding().get("default_model") or labels[0]
-        choice = st.selectbox("Standardmodell", labels, index=labels.index(current) if current in labels else 0)
-        if choice != settings.get("default_model"):
-            settings["default_model"] = choice
-            db.save_user_settings(uid(), settings)
-            st.toast("Standardmodell gespeichert.")
-        st.caption("Sind die Kontingente aufgebraucht, wechselt die App automatisch zum nächsten Modell und "
-                   "zuletzt zu Gemini/ChatGPT per Kopieren & Einfügen.")
-    else:
-        where = ("Noch keine KI verbunden (unter „KI einrichten“ geht das kostenlos in 2 Minuten)."
-                 if auth.local_mode() else "Auf diesem Server ist keine KI-API eingerichtet.")
-        st.caption(f"{where} Bewerbungen entstehen bis dahin über dein eigenes Gemini- oder ChatGPT-Konto "
-                   "(Kopieren & Einfügen) – kostenlos.")
-    st.caption(f"Bisher verbraucht: {fmt_tokens(db.user_token_total(uid()))} Tokens")
 
-    _mail_section(settings)
-    _data_section()
-
-    st.subheader("Konto")
+def _account_section(settings: dict) -> None:
     how = ("dein Konto auf diesem PC – du bleibst angemeldet, bis du dich abmeldest" if auth.local_mode()
            else "Anmeldung per E-Mail-Code, kein Passwort nötig")
-    st.write(f"Angemeldet als **{st.session_state.user['email']}** – {how}.")
-    if not auth.local_mode() and st.button("Auf allen Geräten abmelden"):
+    mail = html.escape(st.session_state.user["email"])        # als Text, nicht als mailto-Link
+    st.markdown(f"<div>Angemeldet als <b>{mail}</b> – {how}.</div>", unsafe_allow_html=True)
+    if not auth.can_configure_ai(st.session_state.user):   # sonst steht die Modellwahl unter „KI einrichten“
+        labels = [cfg["label"] for cfg, _ in available_models()]
+        if labels:
+            current = settings.get("default_model") or branding().get("default_model") or labels[0]
+            choice = st.selectbox("KI-Modell für deine Bewerbungen", labels,
+                                  index=labels.index(current) if current in labels else 0)
+            if choice != settings.get("default_model"):
+                settings["default_model"] = choice
+                db.save_user_settings(uid(), settings)
+                st.toast("KI-Modell gespeichert.")
+            st.caption("Sind die Kontingente aufgebraucht, wechselt die App automatisch zum nächsten Modell und "
+                       "zuletzt zu Gemini/ChatGPT per Kopieren & Einfügen.")
+        else:
+            st.caption("Auf diesem Server ist keine KI-API eingerichtet. Bewerbungen entstehen über dein eigenes "
+                       "Gemini- oder ChatGPT-Konto (Kopieren & Einfügen) – kostenlos.")
+    st.caption(f"Bisher verbraucht: {fmt_tokens(db.user_token_total(uid()))} Tokens")
+    if not auth.local_mode() and st.button("Auf allen Geräten abmelden", icon=":material/logout:"):
         auth.end_all_sessions(uid())
         st.session_state.clear()
         st.session_state.clear_cookie = True
@@ -65,7 +70,6 @@ def _test_mail(acc: dict, key: str) -> None:
 
 
 def _mail_section(settings: dict) -> None:
-    st.subheader("E-Mail-Versand")
     acc = settings.get("mail") or {}
     ready = mailer.account_ready(acc)
     if ready:
@@ -134,7 +138,6 @@ def _mail_section(settings: dict) -> None:
 
 
 def _data_section() -> None:
-    st.subheader("Daten & Sicherung")
     if auth.local_mode():
         folder = paths.real_home_dir()
         st.write("Alles, was du in SmartResume anlegst, bleibt auf diesem PC – in diesem Ordner:")
