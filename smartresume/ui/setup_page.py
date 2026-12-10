@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from .. import config, db, llm
+from .. import config, db, llm, local_ai
 from .common import available_models, uid
 
 
@@ -90,6 +90,108 @@ def _provider(p: dict) -> str | None:
         return None
 
 
+def _set_default(label: str | None) -> None:
+    s = db.get_user_settings(uid())
+    if label:
+        s["default_model"] = label
+    else:
+        s.pop("default_model", None)
+    db.save_user_settings(uid(), s)
+
+
+@st.fragment(run_every=1)
+def _local_download() -> None:
+    """Fortschritt des Modell-Downloads (aktualisiert sich jede Sekunde selbst)."""
+    s = local_ai.download_status()
+    if s["running"]:
+        gb = 2 ** 30
+        if s["phase"] == "verify":
+            st.progress(1.0, text="Download fertig – Datei wird geprüft …")
+        else:
+            st.progress(min(s["done"] / s["total"], 1.0),
+                        text=f"Lade {local_ai.MODEL['name']} … {s['done'] / gb:.1f} von {s['total'] / gb:.1f} GB")
+        st.button("Abbrechen", key="local_cancel", on_click=local_ai.cancel_download, icon=":material/close:")
+    elif s["phase"] == "done" or local_ai.installed():
+        _set_default(local_ai.LABEL)
+        st.session_state["local_msg"] = (True, "Lokale KI ist eingerichtet und schreibt ab jetzt deine Bewerbungen.")
+        st.rerun()
+    else:
+        st.rerun()                     # Abbruch/Fehler → Abschnitt neu zeichnen
+
+
+def _local_ai() -> None:
+    """Lokale KI auf der eigenen Grafikkarte: einmal aktivieren (Modell laden), danach ohne Key und Internet."""
+    if not local_ai.supported():
+        return
+    with st.container(border=True):
+        ready = local_ai.installed()
+        status = ":green[:material/check_circle: eingerichtet und aktiv]" if ready else ":gray[nicht aktiviert]"
+        st.markdown(f"**Lokale KI – auf diesem PC** · kostenlos, ohne Key  \n{status}")
+        st.caption("Schreibt deine Bewerbungen direkt auf deiner Grafikkarte: kein Kontingent, kein Internet nötig, "
+                   "deine Daten verlassen den PC nicht. Braucht eine Grafikkarte mit mindestens 8 GB "
+                   "(z. B. RTX 3060). Etwa 20–30 Sekunden pro Bewerbung; die Grafikkarte ist nur währenddessen belegt.")
+        if "local_hw" not in st.session_state:
+            with st.spinner("Prüfe Grafikkarte …"):
+                st.session_state["local_hw"] = local_ai.hardware_check()
+        ok_hw, hw_text = st.session_state["local_hw"]
+
+        if ready:
+            st.caption(f":material/memory: {hw_text}" if ok_hw else hw_text)
+            settings = db.get_user_settings(uid())
+            first = settings.get("default_model") == local_ai.LABEL
+            if st.toggle("Lokale KI zuerst verwenden", value=first, key="local_first",
+                         help="Aus: Die App nimmt zuerst deine API-Keys und die lokale KI nur als Ausweichlösung."):
+                if not first:
+                    _set_default(local_ai.LABEL)
+            elif first:
+                _set_default(None)
+            c1, c2 = st.columns(2)
+            if c1.button("Lokale KI testen", key="local_test", icon=":material/network_check:",
+                         use_container_width=True):
+                cfg = next(m for m in llm.load_models() if m.get("provider") == "local")
+                with st.spinner("Starte lokale KI (beim ersten Mal bis zu einer Minute) …"):
+                    try:
+                        llm.complete(cfg, "local", "Antworte nur mit dem Wort OK.", "Test", max_tokens=20,
+                                     temperature=0)
+                        st.session_state["local_msg"] = (True, "Funktioniert.")
+                    except llm.LLMError as e:
+                        st.session_state["local_msg"] = (False, f"Test fehlgeschlagen: {e}")
+            with c2.popover("Entfernen", icon=":material/delete:", use_container_width=True):
+                st.caption(f"Löscht das Modell ({local_ai.MODEL['size'] / 2**30:.1f} GB). Du kannst es jederzeit "
+                           "neu laden.")
+                if st.button("Modell löschen", key="local_remove", type="primary"):
+                    local_ai.remove_model()
+                    if db.get_user_settings(uid()).get("default_model") == local_ai.LABEL:
+                        _set_default(None)
+                    st.session_state.pop("local_msg", None)
+                    st.rerun()
+        elif local_ai.download_status()["running"]:
+            _local_download()
+        elif not ok_hw:
+            st.warning(hw_text, icon=":material/info:")
+            if st.button("Erneut prüfen", key="local_recheck", type="tertiary", icon=":material/refresh:"):
+                st.session_state.pop("local_hw", None)
+                st.rerun()
+        else:
+            st.caption(f":material/memory: {hw_text}")
+            err = local_ai.download_status()["error"]
+            if err:
+                st.error(err, icon=":material/error:")
+            part = local_ai.partial_bytes()
+            size_gb = local_ai.MODEL["size"] / 2**30
+            label = (f"Fortsetzen ({part / 2**30:.1f} von {size_gb:.1f} GB geladen)" if part
+                     else f"Lokale KI aktivieren (einmalig {size_gb:.1f} GB laden)")
+            if st.button(label, key="local_start", type="primary", icon=":material/download:"):
+                local_ai.start_download()
+                st.rerun()
+            st.caption(f"Modell: {local_ai.MODEL['name']} von Google (Apache 2.0), geladen von huggingface.co.")
+        ok, msg = st.session_state.get("local_msg") or (None, "")
+        if ok is True:
+            st.success(msg, icon=":material/check_circle:")
+        elif ok is False:
+            st.error(msg, icon=":material/error:")
+
+
 def _save_key(env: str) -> None:
     """Callback beim Einfügen (Enter/Verlassen des Felds): testen und bei Erfolg sofort speichern."""
     key = (st.session_state.get(f"setup_{env}") or "").strip()
@@ -136,6 +238,7 @@ def render() -> None:
     st.caption("Ohne Key funktioniert SmartResume trotzdem: dann über dein Gemini- oder ChatGPT-Konto per "
                "Kopieren & Einfügen. Die Keys bleiben auf diesem PC – verschlüsselt und nur mit deinem Windows-Konto lesbar.")
 
+    _local_ai()
     for p in [p for p in config.PROVIDERS if p["free"]]:
         _provider(p)
     paid = [p for p in config.PROVIDERS if not p["free"]]           # Claude zuerst

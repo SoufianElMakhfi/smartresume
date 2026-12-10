@@ -14,12 +14,15 @@ import sys
 import PyInstaller.__main__
 
 import build_licenses
+import build_llama
 
 SEP = os.pathsep  # ";" unter Windows, ":" sonst
 
 
 def pyinstaller_args(onefile: bool = True) -> list[str]:
     licenses = build_licenses.write()          # Lizenzen aller gebündelten Bibliotheken (Hilfe & Info)
+    llama = build_llama.write()                # lokale KI-Laufzeit (llama-server); das Modell lädt die App selbst
+    build_llama.append_licenses(licenses)
     return [
         "launcher.py",
         "--name", "SmartResume",
@@ -35,6 +38,7 @@ def pyinstaller_args(onefile: bool = True) -> list[str]:
         "--add-data", f"LICENSE{SEP}.",
         "--add-data", f"PRIVACY.md{SEP}.",
         "--add-data", f"{licenses}{SEP}.",
+        "--add-data", f"{llama}{SEP}llama",
         "--collect-submodules", "smartresume",
         "--collect-all", "streamlit",
         "--collect-all", "typst",

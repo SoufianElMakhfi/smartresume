@@ -40,6 +40,9 @@ DEFAULT_MODELS = [
      "key_env": "ANTHROPIC_API_KEY", "note": "Sehr gute Texte – empfohlen ($2 / $10 je 1 Mio. Tokens)"},
     {"label": "Claude Opus 5.5", "provider": "claude", "model": "claude-opus-5-5",
      "key_env": "ANTHROPIC_API_KEY", "note": "Beste Textqualität ($4 / $20 je 1 Mio. Tokens)"},
+    # Auf der eigenen Grafikkarte (local_ai.py) – erscheint nur, wenn unter „KI einrichten“ aktiviert.
+    {"label": "Lokale KI (Gemma 4, auf diesem PC)", "provider": "local", "model": "gemma-4-e4b", "key_env": "",
+     "timeout": 300, "note": "Kostenlos, ohne Internet, Daten bleiben auf dem PC"},
     # Letzter Ausweg mit demselben Gemini-Key, aber eigenem (großzügigem) Kontingent. Langsam (~2 min),
     # denkt immer mit (nicht abschaltbar) – daher großes Token-Budget, siehe _call_gemini.
     {"label": "Gemma 4 31B (Google)", "provider": "gemini", "model": "gemma-4-31b-it", "timeout": 240,
@@ -101,6 +104,9 @@ def load_models() -> list[dict]:
 
 def resolve_key(cfg: dict, user_keys: dict | None = None) -> str:
     """Nutzer-Key (BYOK) hat Vorrang vor dem Betreiber-Key aus der Umgebung."""
+    if cfg.get("provider") == "local":           # kein Key – „verfügbar“, sobald das Modell geladen ist
+        from . import local_ai
+        return "local" if local_ai.ready() else ""
     env = cfg.get("key_env", "")
     if user_keys and user_keys.get(env):
         return user_keys[env]
@@ -266,7 +272,20 @@ def _call_claude(cfg, key, system, user, json_mode, max_tokens, temperature) -> 
     return LLMResult(text, resp.usage.input_tokens, resp.usage.output_tokens, cfg["model"])
 
 
-PROVIDERS = {"gemini": _call_gemini, "openai_compat": _call_openai_compat, "claude": _call_claude}
+def _call_local(cfg, key, system, user, json_mode, max_tokens, temperature) -> LLMResult:
+    from . import local_ai
+    try:
+        with local_ai.session() as (port, token):
+            c = dict(cfg, base_url=f"http://127.0.0.1:{port}/v1", model="local")
+            res = _call_openai_compat(c, token, system, user, json_mode, max_tokens, temperature)
+    except local_ai.LocalAIError as e:
+        raise LLMError(str(e), transient=e.transient) from e
+    res.model = cfg["model"]
+    return res
+
+
+PROVIDERS = {"gemini": _call_gemini, "openai_compat": _call_openai_compat, "claude": _call_claude,
+             "local": _call_local}
 
 
 def _friendly(e: Exception, cfg: dict) -> LLMError:

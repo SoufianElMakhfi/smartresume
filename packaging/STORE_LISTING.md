@@ -22,7 +22,7 @@ Texte können direkt kopiert werden.
 | Datenschutzrichtlinie-URL | `https://github.com/SoufianElMakhfi/smartresume/blob/main/PRIVACY.md` |
 | Website | `https://github.com/SoufianElMakhfi/smartresume` |
 | Support-Kontakt | `mail@soufian.me` |
-| Systemanforderungen | Windows 10 (1809) oder neuer, x64. Microsoft Edge WebView2 (auf Windows 11 und aktuellen Windows-10-Systemen vorinstalliert). Internetverbindung für KI-Funktionen und Jobsuche |
+| Systemanforderungen | Windows 10 (1809) oder neuer, x64. Microsoft Edge WebView2 (auf Windows 11 und aktuellen Windows-10-Systemen vorinstalliert). Internetverbindung für KI-Funktionen und Jobsuche. Optionale lokale KI: Grafikkarte mit mind. 8 GB (z. B. RTX 3060) und ca. 5 GB Speicherplatz |
 | Produktdeklarationen | **„Diese App nutzt generative KI“ ankreuzen** (siehe unten). Kein Zugriff auf Kamera/Mikrofon. |
 
 ## Generative KI (Store-Richtlinie 11.16)
@@ -38,8 +38,10 @@ Texte können direkt kopiert werden.
 > Anwendungsprozess, der ausschließlich an 127.0.0.1 gebunden ist, und die Oberfläche erscheint in einem
 > eigenen WebView2-Fenster. Die App erzeugt PDF-Dateien, liest vom Nutzer gewählte Lebenslauf-Dateien
 > (PDF/DOCX) und speichert Daten lokal. Dafür ist ein voll vertrauenswürdiger Desktop-Prozess nötig
-> (Desktop Bridge). Die App installiert keine Dienste oder Treiber, ändert keine Systemeinstellungen und lädt
-> keinen Code nach.
+> (Desktop Bridge). Für die optionale lokale KI startet die App bei Bedarf den mitgelieferten Prozess
+> llama-server (llama.cpp, nur an 127.0.0.1 gebunden, mit zufälligem Schlüssel) und beendet ihn nach Leerlauf;
+> das dafür nötige KI-Modell (Daten, kein ausführbarer Code) lädt sie erst auf Wunsch des Nutzers. Die App
+> installiert keine Dienste oder Treiber, ändert keine Systemeinstellungen und lädt keinen Code nach.
 
 ## Hinweise für die Zertifizierung (Feld „Hinweise für Zertifizierung“)
 
@@ -105,7 +107,11 @@ Erwartetes Ergebnis: USK 0 / PEGI 3 (bzw. „Ab 3“).
 >
 > Kostenlos nutzbar
 > Verbinde einen kostenlosen KI-Zugang (z. B. Google Gemini) in zwei Minuten – oder nutze dein eigenes Gemini-
-> oder ChatGPT-Konto per Kopieren & Einfügen. Optional auch Mistral, Claude, OpenRouter oder ein lokales Modell.
+> oder ChatGPT-Konto per Kopieren & Einfügen. Optional auch Mistral, Claude oder OpenRouter.
+>
+> Lokale KI – ganz ohne Internet
+> Mit einer Grafikkarte ab 8 GB (z. B. RTX 3060) schreibt SmartResume deine Bewerbungen direkt auf deinem PC:
+> ohne Key, ohne Limit, und deine Daten verlassen den Rechner nicht. Einmal aktivieren, fertig.
 >
 > Hinweis: SmartResume nutzt generative KI. KI kann Fehler machen – bitte lies die Texte vor dem Versand.
 > Unpassende Inhalte kannst du in der App melden.
@@ -121,6 +127,7 @@ Erwartetes Ergebnis: USK 0 / PEGI 3 (bzw. „Ab 3“).
 7. Bewerbungen verwalten: Status, Notizen, Unterlagen
 8. Alle Daten lokal, verschlüsselte Zugangsdaten, komplette Sicherung
 9. Kostenlos mit Google Gemini oder per Kopieren & Einfügen
+10. Lokale KI auf der eigenen Grafikkarte – ohne Internet, ohne Limit
 
 **Suchbegriffe** (max. 7)
 

@@ -40,8 +40,15 @@ Auf einem Server wird die erste E-Mail-Adresse, die sich anmeldet, **Admin** und
 
 1. **API-Modelle** mit kostenlosen Keys (Gemini, Groq) oder kostenpflichtigen (Mistral, OpenRouter, Claude) – eingetragen in der App unter
    **„🔑 KI einrichten“** (auf Servern nur Admins; verschlüsselt gespeichert in `.env`). Ist ein Kontingent erschöpft oder ein
-   Modell überlastet, springt die App automatisch zum nächsten.
-2. **Abo-Modus**, wenn kein Key eingerichtet ist, alle Kontingente leer sind oder das Tageslimit erreicht
+   Modell überlastet, springt die App automatisch zum nächsten. Letzte Reserve mit dem Gemini-Key: Gemma 4 31B
+   (eigenes, großes Kontingent, aber ~2 min pro Bewerbung).
+2. **Lokale KI** (`smartresume/local_ai.py`): Mit einer Grafikkarte ab 8 GB (z. B. RTX 3060) unter „KI einrichten“
+   einmal aktivieren – die App lädt Gemma 4 E4B (~4,6 GB, Apache 2.0) von Hugging Face und schreibt danach ohne Key
+   und Internet (~20 s pro Bewerbung, ~5,5 GB Grafikspeicher). Die Laufzeit `llama-server` (llama.cpp, Vulkan) legt
+   `build_llama.py` in die .exe/Store-App; aus dem Quellcode genügt `python build_llama.py` (→ `build/llama/`).
+   Der Server startet nur bei Bedarf, hört nur auf 127.0.0.1 mit Zufallsschlüssel und endet nach 5 min Leerlauf.
+   Ist die Grafikkarte gerade belegt (Spiel), weicht die App automatisch auf das nächste Modell aus.
+3. **Abo-Modus**, wenn kein Key eingerichtet ist, alle Kontingente leer sind oder das Tageslimit erreicht
    ist: Die App baut den kompletten Auftrag (Regeln + Profil + Stellenanzeige), der Nutzer klickt
    **„Kopieren und Gemini öffnen“** (oder ChatGPT), fügt die Antwort wieder ein – fertig. Die Antwort wird
    genauso geprüft wie eine API-Antwort; ist sie unvollständig, zeigt die App einen Korrektursatz für
