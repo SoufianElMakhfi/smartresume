@@ -667,12 +667,11 @@ def _backup(stored: dict) -> None:
     st.markdown("##### Profil sichern & übertragen")
     st.caption("Sichert dein Profil als Datei – z. B. für einen anderen Rechner. Eine komplette Sicherung mit Foto, "
                "Unterschrift und allen Bewerbungen gibt es unter **Einstellungen → Daten & Sicherung**.")
-    c1, c2 = st.columns(2)
-    c1.download_button("Profil als Datei sichern", json.dumps(stored["data"], ensure_ascii=False, indent=2),
-                       file_name="profil.json", mime="application/json", use_container_width=True,
-                       icon=":material/download:")
-    jf = c2.file_uploader("Gesicherte Profil-Datei laden", type=["json"], key="json_upload", max_upload_size=10)
-    if jf is not None and c2.button("Profil-Datei übernehmen", use_container_width=True, icon=":material/upload:"):
+    # Untereinander statt nebeneinander: Knopf und Upload-Feld sind unterschiedlich hoch → wirkte versetzt
+    st.download_button("Profil als Datei sichern", json.dumps(stored["data"], ensure_ascii=False, indent=2),
+                       file_name="profil.json", mime="application/json", icon=":material/download:")
+    jf = st.file_uploader("Gesicherte Profil-Datei laden", type=["json"], key="json_upload", max_upload_size=10)
+    if jf is not None and st.button("Profil-Datei übernehmen", icon=":material/upload:"):
         try:
             raw = json.loads(jf.getvalue().decode("utf-8"))
             prof = from_legacy_master(raw) if "personal_info" in raw else normalize_profile(raw)

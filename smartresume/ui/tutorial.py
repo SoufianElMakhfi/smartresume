@@ -140,10 +140,11 @@ def slides() -> list[dict]:
          "text": "SmartResume macht aus deinem Lebenslauf und einer Stellenanzeige eine passende Bewerbung: "
                  "Deckblatt, Anschreiben und Lebenslauf – fertig als PDF, meist in unter einer Minute. "
                  "Ich zeig dir kurz, wie alles funktioniert."},
-        {"pose": "cv", "title": "1. Dein Profil – einmal anlegen",
-         "text": "Lade deinen vorhandenen Lebenslauf hoch (PDF oder Word). SmartResume liest ihn aus und füllt "
-                 "dein Profil: Kontaktdaten, Werdegang, Ausbildung, Skills. Du prüfst nur noch und ergänzt, was "
-                 "fehlt. Kein Lebenslauf zur Hand? Dann einfach selbst ausfüllen."},
+        {"pose": "cv", "title": "1. Lebenslauf hochladen – fertig ist dein Profil",
+         "text": "Unter **Mein Profil** lädst du deinen vorhandenen Lebenslauf hoch (PDF oder Word). SmartResume "
+                 "liest ihn aus und legt daraus dein Profil an: Kontaktdaten, Werdegang, Ausbildung, Skills, "
+                 "Sprachen. Du prüfst nur noch und ergänzt, was fehlt. Kein Lebenslauf zur Hand? Dann füllst du "
+                 "das Profil einfach selbst aus."},
     ]
     if auth.can_configure_ai(user):
         out.append({"pose": "ai", "title": "2. Die KI wählen",
@@ -152,8 +153,9 @@ def slides() -> list[dict]:
                             "Minuten eingerichtet) oder über **dein Gemini- oder ChatGPT-Konto** per Kopieren & "
                             "Einfügen. Alle drei sind kostenlos."})
     out += [
-        {"pose": "check", "title": f"{len(out)}. Bewerbung erstellen – ehrlich",
-         "text": "Füge den Link oder Text einer Stellenanzeige ein. Die KI schreibt die Texte – Firmen, Zeiträume "
+        {"pose": "check", "title": f"{len(out)}. Bewerbung erstellen",
+         "text": "Kopiere den Text einer Stellenanzeige hinein – oder probier den Link (klappt nicht bei jeder "
+                 "Jobbörse, dann einfach den Text nehmen). Die KI schreibt die Texte – Firmen, Zeiträume "
                  "und Abschlüsse kommen aber unverändert aus deinem Profil. Ein Qualitäts-Check prüft jeden Entwurf "
                  "auf Übertreibungen und erfundene Kenntnisse und korrigiert sie automatisch. Du liest drüber, "
                  "änderst, was du willst, und erstellst das PDF."},
