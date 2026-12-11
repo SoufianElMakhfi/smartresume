@@ -1,13 +1,16 @@
-"""Einführung beim ersten Start: ein paar Folien mit Maskottchen (kleiner Nerd im Petrol-Hoodie).
+"""Einrichtungs-Assistent beim ersten Start – mit Maskottchen (kleiner Nerd im Petrol-Hoodie).
 
-Erscheint einmal nach der ersten Anmeldung (Einstellung „tutorial_seen“), jederzeit wieder über „Hilfe & Info“.
-Die Figur ist reines SVG (kein Bild, keine Abhängigkeit) – Pose und Gegenstand wechseln je Folie.
+Schritt für Schritt: Lebenslauf hochladen (legt das Profil an) → Pflichtangaben ergänzen → KI wählen →
+Foto & Unterschrift → E-Mail-Versand → fertig. Jeder Schritt erklärt kurz und enthält gleich die echte Funktion.
+Erscheint einmal nach der ersten Anmeldung (Einstellung „tutorial_seen“), lässt sich jederzeit abbrechen und
+fortsetzen („setup_step“) und über „Hilfe & Info“ neu starten. Die Figur ist reines SVG.
 """
 from __future__ import annotations
 
 import streamlit as st
 
-from .. import auth, db
+from .. import auth, cv_import, cv_parse, db
+from ..profile import is_profile_usable, normalize_profile
 from .common import uid
 
 AUTO_SHOW = True          # Tests schalten das automatische Anzeigen ab
@@ -120,6 +123,16 @@ _PROPS = {
         <path d="M24 21 L28 25 L34 17" fill="none" stroke="{PETROL}" stroke-width="2.5" stroke-linecap="round"
               stroke-linejoin="round"/>
       </g>""" + _sparkle(272, 112, 0.7),
+    "photo": _ARM_HOLD + f"""
+      <g transform="rotate(-8 240 150)">
+        <rect x="212" y="134" width="56" height="40" rx="7" fill="#FFFFFF" stroke="{PETROL}" stroke-width="3"/>
+        <rect x="224" y="127" width="16" height="9" rx="2" fill="{PETROL}"/>
+        <circle cx="240" cy="154" r="11" fill="{TINT}" stroke="{PETROL}" stroke-width="3"/>
+        <circle cx="240" cy="154" r="4" fill="{PETROL}"/>
+        <circle cx="259" cy="143" r="2.5" fill="{SUN}"/>
+      </g>
+      <path d="M44 176 C56 160 66 186 78 168 C86 156 94 170 100 164" fill="none" stroke="{PETROL}"
+            stroke-width="3" stroke-linecap="round"/>""" + _sparkle(272, 108, 0.7) + _sparkle(62, 140, 0.6, PETROL),
 }
 
 
@@ -131,52 +144,27 @@ def mascot(pose: str) -> str:
             f'{_ARM_LEFT}{_HEAD}{_PROPS[pose]}</svg>')
 
 
-# ── Folien ────────────────────────────────────────────────────────────────
-def slides() -> list[dict]:
-    user = st.session_state.user
-    local = auth.local_mode()
-    out = [
-        {"pose": "wave", "title": "Hi! Schön, dass du da bist.",
-         "text": "SmartResume macht aus deinem Lebenslauf und einer Stellenanzeige eine passende Bewerbung: "
-                 "Deckblatt, Anschreiben und Lebenslauf – fertig als PDF, meist in unter einer Minute. "
-                 "Ich zeig dir kurz, wie alles funktioniert."},
-        {"pose": "cv", "title": "1. Lebenslauf hochladen – fertig ist dein Profil",
-         "text": "Unter **Mein Profil** lädst du deinen vorhandenen Lebenslauf hoch (PDF oder Word). SmartResume "
-                 "liest ihn aus und legt daraus dein Profil an: Kontaktdaten, Werdegang, Ausbildung, Skills, "
-                 "Sprachen. Du prüfst nur noch und ergänzt, was fehlt. Kein Lebenslauf zur Hand? Dann füllst du "
-                 "das Profil einfach selbst aus."},
-    ]
-    if auth.can_configure_ai(user):
-        out.append({"pose": "ai", "title": "2. Die KI wählen",
-                    "text": "Unter „KI einrichten“ hast du drei Wege: **auf deinem PC** (mit Grafikkarte ab 8 GB, "
-                            "ganz ohne Internet), mit einem **kostenlosen Key** (Google Gemini oder Groq, in zwei "
-                            "Minuten eingerichtet) oder über **dein Gemini- oder ChatGPT-Konto** per Kopieren & "
-                            "Einfügen. Alle drei sind kostenlos."})
-    out += [
-        {"pose": "check", "title": f"{len(out)}. Bewerbung erstellen",
-         "text": "Kopiere den Text einer Stellenanzeige hinein – oder probier den Link (klappt nicht bei jeder "
-                 "Jobbörse, dann einfach den Text nehmen). Die KI schreibt die Texte – Firmen, Zeiträume "
-                 "und Abschlüsse kommen aber unverändert aus deinem Profil. Ein Qualitäts-Check prüft jeden Entwurf "
-                 "auf Übertreibungen und erfundene Kenntnisse und korrigiert sie automatisch. Du liest drüber, "
-                 "änderst, was du willst, und erstellst das PDF."},
-        {"pose": "send", "title": f"{len(out) + 1}. Versenden und den Überblick behalten",
-         "text": "Schick die Bewerbung direkt per E-Mail aus SmartResume – über dein eigenes Postfach – oder lade "
-                 "sie herunter. Unter **Meine Bewerbungen** siehst du, wo du dich wann beworben hast. "
-                 "**Jobs finden** sucht passende Stellen zu deinem Profil."},
-    ]
-    if local:
-        out.append({"pose": "safe", "title": "Deine Daten bleiben bei dir",
-                    "text": "Alles liegt **nur auf diesem PC** – keine Cloud, kein Konto bei uns. Das heißt aber "
-                            "auch: Wird Windows neu installiert oder der PC gewechselt, ist ohne Sicherung alles "
-                            "weg. Unter **Einstellungen → Daten & Sicherung** lädst du mit einem Klick alles als "
-                            "ZIP-Datei herunter – leg sie z. B. auf einen USB-Stick. Mit „Sicherung "
-                            "wiederherstellen“ kommt alles zurück, auch auf einem neuen PC."})
-    else:
-        out.append({"pose": "safe", "title": "Deine Daten",
-                    "text": "Profil und Bewerbungen liegen auf diesem Server, nur für dein Konto sichtbar. Unter "
-                            "**Einstellungen → Daten & Sicherung** kannst du jederzeit alles als ZIP-Datei "
-                            "herunterladen und wiederherstellen."})
-    return out
+
+
+# ── Schritte ──────────────────────────────────────────────────────────────
+# id, Kurzname (Fortschrittsleiste), Pose, Titel
+_STEPS = [
+    ("welcome", "Start", "wave", "Hi! Schön, dass du da bist."),
+    ("cv", "Lebenslauf", "cv", "Lebenslauf hochladen – fertig ist dein Profil"),
+    ("complete", "Ergänzen", "check", "Kurz ergänzen, was noch fehlt"),
+    ("ai", "KI", "ai", "Wie soll die KI arbeiten?"),
+    ("extras", "Foto", "photo", "Foto und Unterschrift"),
+    ("mail", "E-Mail", "send", "Bewerbungen direkt versenden"),
+    ("done", "Fertig", "safe", "Geschafft – los geht's!"),
+]
+DL_CHOICES = ["Keinen", "Klasse B", "Andere"]
+AVAIL_CHOICES = ["sofort", "nach Kündigungsfrist", "ab Datum"]
+
+
+def steps() -> list[tuple[str, str, str, str]]:
+    """KI-Schritt nur, wenn der Nutzer die KI selbst einrichten darf (lokal immer, auf dem Server nur Admins)."""
+    ai = auth.can_configure_ai(st.session_state.user)
+    return [s for s in _STEPS if s[0] != "ai" or ai]
 
 
 def should_show() -> bool:
@@ -186,59 +174,346 @@ def should_show() -> bool:
 
 
 def open_tutorial() -> None:
+    """Aus „Hilfe & Info“: von vorn."""
     st.session_state.tutorial_open = True
-    st.session_state.tutorial_i = 0
+    st.session_state.wz_step = "welcome"
+    st.session_state.pop("wz_station", None)
 
 
-def _close(page: str | None = None) -> None:
+def resume_tutorial() -> None:
+    """Aus der Leiste „Erste Schritte“: dort weiter, wo abgebrochen wurde."""
+    st.session_state.tutorial_open = True
+    st.session_state.wz_step = db.get_user_settings(uid()).get("setup_step") or "welcome"
+
+
+def _save_settings(**values) -> None:
     s = db.get_user_settings(uid())
-    if not s.get("tutorial_seen"):
-        s["tutorial_seen"] = True
+    if any(s.get(k) != v for k, v in values.items()):
+        s.update(values)
         db.save_user_settings(uid(), s)
+
+
+def _go(step: str) -> None:
+    if step != "complete":
+        st.session_state.pop("wz_station", None)   # Stationsformular nur, solange der Werdegang leer war
+    st.session_state.wz_step = step
+    _save_settings(setup_step=step)
+
+
+def _close(page: str | None = None, finished: bool = False) -> None:
+    _save_settings(tutorial_seen=True, **({"setup_done": True} if finished else {}))
     st.session_state.tutorial_open = False
-    st.session_state.tutorial_i = 0
+    st.session_state.pop("wz_step", None)
     if page:
         st.session_state.page = page
 
 
-def _step(delta: int) -> None:
-    st.session_state.tutorial_i = st.session_state.get("tutorial_i", 0) + delta
+def _current(ids: list[str]) -> str:
+    step = st.session_state.get("wz_step") or db.get_user_settings(uid()).get("setup_step") or "welcome"
+    return step if step in ids else "welcome"
 
 
+def _profile_changed() -> None:
+    st.session_state.draft_uid = None           # Profilseite lädt den neuen Stand
+
+
+# ── Inhalte der Schritte ───────────────────────────────────────────────────
+def _welcome() -> None:
+    where = ("Alles bleibt auf diesem PC – keine Cloud, kein Konto bei uns." if auth.local_mode()
+             else "Deine Daten liegen auf diesem Server, nur für dein Konto sichtbar.")
+    st.markdown("SmartResume macht aus deinem Lebenslauf und einer Stellenanzeige eine passende Bewerbung: "
+                "Deckblatt, Anschreiben und Lebenslauf – fertig als PDF, meist in unter einer Minute.")
+    st.markdown(f"Wir richten jetzt in ein paar Schritten alles ein – dauert etwa fünf Minuten. {where} "
+                "Du kannst jederzeit abbrechen und später weitermachen.")
+
+
+def _import_cv(f) -> None:
+    data = f.getvalue()
+    text = cv_import.extract_text(f.name, data)
+    st.session_state.photo_candidates = cv_import.extract_photo_candidates(f.name, data)
+    db.save_profile(uid(), cv_text=text, cv_filename=f.name)
+    incoming, skipped = cv_parse.parse_cv(text, f.name)
+    base = normalize_profile(db.get_profile(uid())["data"])
+    has_data = bool(base["experience"] or base["education"])
+    merged = cv_import.merge_profiles(base, incoming) if has_data else incoming
+    merged["writing_style"], merged["design"] = base["writing_style"], base["design"]
+    db.save_profile(uid(), data=merged)
+    _profile_changed()
+    st.session_state.wz_rev = st.session_state.get("wz_rev", 0) + 1     # Felder neu vorbelegen
+    st.session_state.pop("wz_station", None)
+    found = ", ".join(_count(n, one, many) for n, one, many in (
+        (len(incoming["experience"]), "Station", "Stationen"), (len(incoming["education"]), "Ausbildung", "Ausbildungen"),
+        (sum(len(s["items"]) for s in incoming["skills"]), "Kenntnis", "Kenntnisse")))
+    st.session_state.wz_flash = (f"**Lebenslauf übernommen:** {found}. Prüf kurz die Angaben unten."
+                                 + (f" Nicht übernommen: {', '.join(skipped)}." if skipped else ""))
+
+
+def _count(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def _cv() -> None:
+    stored = db.get_profile(uid())
+    d = normalize_profile(stored["data"])
+    st.markdown("Lade deinen vorhandenen Lebenslauf hoch (PDF, Word oder Text). SmartResume liest ihn aus und legt "
+                "daraus dein Profil an: Kontaktdaten, Werdegang, Ausbildung, Kenntnisse und Sprachen.")
+    if stored["cv_text"]:
+        st.success(f"Schon übernommen: **{stored['cv_filename']}** → "
+                   f"{_count(len(d['experience']), 'Station', 'Stationen')}, "
+                   f"{_count(len(d['education']), 'Ausbildung', 'Ausbildungen')}. Nur nötig, wenn du einen neueren Lebenslauf hast.",
+                   icon=":material/check_circle:")
+    f = st.file_uploader("Lebenslauf (PDF, DOCX oder TXT)", type=["pdf", "docx", "txt"], key="wz_cv",
+                         max_upload_size=10)
+    if f is not None and st.button("Auslesen und Profil anlegen", type="primary", key="wz_cv_run",
+                                   icon=":material/document_scanner:"):
+        try:
+            with st.spinner("Lebenslauf wird ausgelesen …"):
+                _import_cv(f)
+            _go("complete")
+            st.rerun()
+        except cv_import.CVImportError as e:
+            st.error(str(e), icon=":material/error:")
+    st.caption("Ausgelesen wird direkt auf deinem PC, ohne KI. Etwas falsch zugeordnet? Unter **Mein Profil** kannst "
+               "du später auch mit KI auslesen lassen – das ist bei ausgefallenen Layouts genauer.")
+    with st.expander("Ich habe schon eine SmartResume-Sicherung (ZIP)", icon=":material/restore:"):
+        from .settings_page import restore_panel
+        if restore_panel():
+            _profile_changed()
+            st.session_state.wz_flash = ("**Sicherung wiederhergestellt.** KI-Keys und Passwörter sind darin "
+                                         "nicht enthalten – richte sie hier kurz neu ein.")
+            ids = [s[0] for s in steps()]
+            _go("ai" if "ai" in ids else "done")
+            st.rerun()
+
+
+def _pick(label: str, options: list[str], value: str | None, key: str, **kw) -> str | None:
+    return st.pills(label, options, default=value, key=key, **kw)
+
+
+def _complete() -> None:
+    stored = db.get_profile(uid())
+    d = normalize_profile(stored["data"])
+    new = normalize_profile(stored["data"])
+    k = f"wz{st.session_state.get('wz_rev', 0)}_"
+    st.markdown("Das hier braucht jede Bewerbung. Was im Lebenslauf stand, ist schon eingetragen – bitte kurz "
+                "prüfen. Mit * markierte Felder sind Pflicht.")
+
+    p, dp = new["personal"], d["personal"]
+    c1, c2 = st.columns(2)
+    p["first_name"] = c1.text_input("Vorname *", dp["first_name"], key=k + "first").strip()
+    p["last_name"] = c2.text_input("Nachname *", dp["last_name"], key=k + "last").strip()
+    p["email"] = c1.text_input("E-Mail *", dp["email"], key=k + "email").strip()
+    p["phone"] = c2.text_input("Telefon *", dp["phone"], key=k + "phone").strip()
+    p["street"] = c1.text_input("Straße & Nr.", dp["street"], key=k + "street").strip()
+    p["zip_city"] = c2.text_input("PLZ & Ort", dp["zip_city"], key=k + "zip", placeholder="z. B. 50667 Köln").strip()
+    p["name"] = " ".join(x for x in (p["first_name"], p["last_name"]) if x)
+
+    dl = dp["driving_license"]
+    dl_pick = "Keinen" if dl == "Nein" else dl if dl in DL_CHOICES else "Andere" if dl else None
+    c1, c2 = st.columns(2)
+    with c1:
+        choice = _pick("Führerschein *", DL_CHOICES, dl_pick, k + "dl",
+                       help="Steht oft nicht im Lebenslauf. Wird nur genannt, wenn die Stelle danach fragt.")
+    if choice == "Andere":
+        p["driving_license"] = c2.text_input("Welche Klasse(n)? *", "" if dl in ("Nein", "Klasse B") else dl,
+                                             key=k + "dl_class", placeholder="z. B. BE, C1, A2").strip()
+    else:
+        p["driving_license"] = {"Keinen": "Nein", "Klasse B": "Klasse B"}.get(choice or "", "")
+
+    av = d["preferences"]["availability"]
+    if av.lower() in ("ab sofort", "sofort"):
+        av = "sofort"
+    av_pick = av if av in AVAIL_CHOICES[:2] else "ab Datum" if av else None
+    c1, c2 = st.columns(2)
+    with c1:
+        av_choice = _pick("Verfügbar ab", AVAIL_CHOICES, av_pick, k + "avail")
+    if av_choice == "ab Datum":
+        new["preferences"]["availability"] = c2.text_input(
+            "Ab wann?", "" if av in AVAIL_CHOICES else av, key=k + "avail_date", placeholder="z. B. 01.03.2027").strip()
+    else:
+        new["preferences"]["availability"] = av_choice or ""
+
+    # Ohne Lebenslauf: eine Station direkt hier (mehr unter „Mein Profil“)
+    if not (d["experience"] or d["education"]):
+        st.session_state.wz_station = True
+    if st.session_state.get("wz_station"):
+        st.markdown("**Deine letzte Station** *")
+        st.caption("Mindestens eine Berufserfahrung oder Ausbildung. Weitere trägst du später unter "
+                   "**Mein Profil → Werdegang** ein.")
+        old = (d["experience"] or [{}])[0] if d["experience"] else (d["education"] or [{}])[0]
+        kind = _pick("Art", ["Berufserfahrung", "Ausbildung / Studium"],
+                     "Ausbildung / Studium" if d["education"] and not d["experience"] else "Berufserfahrung",
+                     k + "st_kind", label_visibility="collapsed")
+        edu = kind == "Ausbildung / Studium"
+        c1, c2 = st.columns(2)
+        where = c1.text_input("Schule / Hochschule *" if edu else "Firma *",
+                              old.get("institution") or old.get("company") or "", key=k + "st_where").strip()
+        what = c2.text_input("Abschluss *" if edu else "Position *", old.get("degree") or old.get("role") or "",
+                             key=k + "st_what").strip()
+        start = c1.text_input("Von", old.get("start", ""), key=k + "st_start", placeholder="MM/JJJJ").strip()
+        end = c2.text_input("Bis", old.get("end", ""), key=k + "st_end", placeholder="MM/JJJJ oder heute").strip()
+        if where and what:
+            if edu:
+                new["education"] = [{"institution": where, "degree": what, "start": start, "end": end,
+                                     "location": "", "details": ""}]
+                new["experience"] = []
+            else:
+                new["experience"] = [{"company": where, "role": what, "start": start, "end": end,
+                                      "location": "", "bullets": []}]
+                new["education"] = []
+        else:
+            new["experience"], new["education"] = [], []
+
+    new = normalize_profile(new)
+    if new != normalize_profile(stored["data"]):       # sofort speichern, wie auf „Mein Profil“
+        db.save_profile(uid(), data=new)
+        _profile_changed()
+    missing = is_profile_usable(new)
+    if missing:
+        st.caption(":orange[:material/error: Noch offen:] " + ", ".join(missing))
+    st.session_state.wz_missing = missing
+    st.caption("Gehalt, Wochenstunden und Schreibstil sind freiwillig – die findest du unter "
+               "**Mein Profil → Wünsche & Stil**.")
+
+
+def _ai() -> None:
+    from .onboarding import mark_ai_seen
+    from .setup_page import ai_panel
+    st.markdown("Du hast drei Wege – alle kostenlos. Du kannst jederzeit unter **KI einrichten** wechseln.")
+    ai_panel()
+    mark_ai_seen()
+
+
+def _extras() -> None:
+    from .profile_page import photo, signature
+    st.markdown("Beides ist freiwillig. Ein freundliches, aktuelles Foto wirkt – die Unterschrift steht unter dem "
+                "Anschreiben.")
+    stored = db.get_profile(uid())
+    c1, c2 = st.columns(2, gap="large")
+    with c1:
+        photo(stored)
+    with c2:
+        st.markdown("**Unterschrift**")
+        signature(stored, stacked=True)
+
+
+def _mail() -> None:
+    from .settings_page import mail_section
+    st.markdown("Freiwillig: Verbinde dein Postfach, dann verschickst du Bewerbungen mit einem Klick – mit PDF im "
+                "Anhang, von deiner eigenen Adresse. Geht auch später unter **Einstellungen**.")
+    mail_section(db.get_user_settings(uid()))
+
+
+def _done() -> None:
+    st.markdown("**So entsteht eine Bewerbung:** Unter **Neue Bewerbung** den Text einer Stellenanzeige einfügen "
+                "(oder den Link probieren – klappt nicht bei jeder Jobbörse). Die KI schreibt die Texte, Firmen, "
+                "Zeiträume und Abschlüsse kommen unverändert aus deinem Profil. Ein Qualitäts-Check prüft auf "
+                "Übertreibungen. Du liest drüber, und das PDF ist fertig. Unter **Meine Bewerbungen** siehst du, wo "
+                "du dich beworben hast.")
+    if auth.local_mode():
+        st.markdown("**Deine Daten bleiben auf diesem PC.** Wird Windows neu installiert oder der PC gewechselt, "
+                    "ist ohne Sicherung alles weg – unter **Einstellungen → Daten & Sicherung** lädst du alles mit "
+                    "einem Klick als ZIP-Datei herunter, z. B. auf einen USB-Stick.")
+    else:
+        st.markdown("**Deine Daten** liegen auf diesem Server, nur für dein Konto sichtbar. Unter **Einstellungen → "
+                    "Daten & Sicherung** kannst du jederzeit alles als ZIP-Datei herunterladen.")
+    missing = is_profile_usable(db.get_profile(uid())["data"])
+    if missing:
+        st.warning("Für die erste Bewerbung fehlt noch: " + ", ".join(missing), icon=":material/error:")
+
+
+_BODY = {"welcome": _welcome, "cv": _cv, "complete": _complete, "ai": _ai, "extras": _extras, "mail": _mail,
+         "done": _done}
+
+
+# ── Rahmen ────────────────────────────────────────────────────────────────
 _CSS = f"""<style>
-  .st-key-tutorial {{ max-width: 620px; margin: 1.5rem auto 0; }}
-  .tut-art svg {{ width: 100%; max-width: 360px; height: auto; display: block; margin: 0 auto; }}
+  .st-key-tutorial {{ max-width: 780px; margin: 0.5rem auto 0; }}
+  .tut-art svg {{ width: 100%; height: auto; display: block; margin: 0 auto; }}
+  .tut-art.big svg {{ max-width: 340px; }}
+  .tut-art.small svg {{ max-width: 170px; }}
   .tut-title {{ font-size: 1.5rem; font-weight: 600; color: {PETROL_DARK}; text-align: center;
-               margin: 0.4rem 0 0.6rem; letter-spacing: -0.01em; }}
-  .st-key-tutorial [data-testid="stMarkdownContainer"] p {{ text-align: center; }}
-  .tut-dots {{ display: flex; justify-content: center; gap: 0.45rem; margin: 0.6rem 0 0.4rem; }}
-  .tut-dots span {{ width: 0.5rem; height: 0.5rem; border-radius: 1rem; background: #C9D5D8; }}
-  .tut-dots span.on {{ width: 1.4rem; background: {PETROL}; }}
+               margin: 0.2rem 0 0.8rem; letter-spacing: -0.01em; }}
+  .wz-steps {{ display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }}
+  .wz-step {{ display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: #5B6770; }}
+  .wz-dot {{ width: 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-flex; align-items: center;
+            justify-content: center; font-size: 0.72rem; font-weight: 600; border: 1.5px solid #B8C4C8;
+            background: #fff; }}
+  .wz-step.done .wz-dot {{ background: {PETROL}; border-color: {PETROL}; color: #fff; }}
+  .wz-step.now {{ color: {PETROL_DARK}; font-weight: 600; }}
+  .wz-step.now .wz-dot {{ border-color: {PETROL}; color: {PETROL}; box-shadow: 0 0 0 3px rgba(15, 95, 110, .15); }}
+  .wz-line {{ width: 0.55rem; height: 1.5px; background: #C9D3D6; }}
+  .st-key-tutorial_nav {{ margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #E3EAEC; }}
+  @media (max-width: 700px) {{ .wz-step span.lbl {{ display: none; }} }}
 </style>"""
 
 
+def _stepper(items: list, i: int) -> str:
+    parts = []
+    for j, (_, short, _, _) in enumerate(items):
+        cls = "done" if j < i else "now" if j == i else ""
+        if j:
+            parts.append('<span class="wz-line"></span>')
+        parts.append(f'<span class="wz-step {cls}"><span class="wz-dot">{"✓" if j < i else j + 1}</span>'
+                     f'<span class="lbl">{short}</span></span>')
+    return f'<div class="wz-steps" aria-label="Schritt {i + 1} von {len(items)}">{"".join(parts)}</div>'
+
+
 def render() -> None:
-    items = slides()
-    i = max(0, min(st.session_state.get("tutorial_i", 0), len(items) - 1))
-    s = items[i]
+    st.session_state.tutorial_open = True      # bleibt offen, auch wenn eine Sicherung „tutorial_seen“ setzt
+    items = steps()
+    ids = [s[0] for s in items]
+    step = _current(ids)
+    i = ids.index(step)
+    _, _, pose, title = items[i]
+    big = step in ("welcome", "done")
     st.markdown(_CSS, unsafe_allow_html=True)
     with st.container(key="tutorial"):
-        st.markdown(f'<div class="tut-art">{mascot(s["pose"])}</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="tut-title">{s["title"]}</div>', unsafe_allow_html=True)
-        st.markdown(s["text"])
-        dots = "".join(f'<span class="{"on" if j == i else ""}"></span>' for j in range(len(items)))
-        st.markdown(f'<div class="tut-dots" aria-label="Folie {i + 1} von {len(items)}">{dots}</div>',
-                    unsafe_allow_html=True)
-        with st.container(horizontal=True, horizontal_alignment="distribute", key="tutorial_nav"):
-            if i:
-                st.button("Zurück", key="tut_back", on_click=_step, args=(-1,), icon=":material/arrow_back:")
-            else:
-                st.button("Überspringen", key="tut_skip", type="tertiary", on_click=_close)
-            if i < len(items) - 1:
-                st.button("Weiter", key="tut_next", type="primary", on_click=_step, args=(1,),
+        c1, c2 = st.columns([5.6, 1.2], vertical_alignment="center")
+        c1.markdown(_stepper(items, i), unsafe_allow_html=True)
+        if step not in ("welcome", "done"):
+            with c2.container(horizontal=True, horizontal_alignment="right"):
+                st.button("Später", key="tut_skip", type="tertiary", on_click=_close,
+                          help="Abbrechen und später weitermachen – über „Einrichtung fortsetzen“ in der Leiste „Erste Schritte“.")
+        st.markdown(f'<div class="tut-art {"big" if big else "small"}">{mascot(pose)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="tut-title">{title}</div>', unsafe_allow_html=True)
+        if flash := st.session_state.pop("wz_flash", None):
+            st.success(flash, icon=":material/check_circle:")
+        _BODY[step]()
+        _nav(ids, i)
+
+
+def _nav(ids: list[str], i: int) -> None:
+    step = ids[i]
+    nxt = ids[min(i + 1, len(ids) - 1)]
+    with st.container(horizontal=True, horizontal_alignment="distribute", key="tutorial_nav"):
+        if i:
+            st.button("Zurück", key="tut_back", on_click=_go, args=(ids[i - 1],), icon=":material/arrow_back:")
+        else:
+            st.button("Später einrichten", key="tut_skip", type="tertiary", on_click=_close)
+        with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+            if step == "cv":
+                has = bool(db.get_profile(uid())["data"].get("experience")
+                           or db.get_profile(uid())["data"].get("education"))
+                if not has:
+                    st.button("Ohne Lebenslauf weiter", key="tut_no_cv", type="tertiary", on_click=_go,
+                              args=(nxt,))
+                st.button("Weiter", key="tut_next", type="primary" if has else "secondary", on_click=_go,
+                          args=(nxt,), icon=":material/arrow_forward:", icon_position="right", disabled=not has)
+            elif step == "complete":
+                missing = st.session_state.get("wz_missing")
+                if missing:
+                    st.button("Später ergänzen", key="tut_later", type="tertiary", on_click=_go, args=(nxt,))
+                st.button("Weiter", key="tut_next", type="primary", on_click=_go, args=(nxt,), disabled=bool(missing),
                           icon=":material/arrow_forward:", icon_position="right")
+            elif step == "done":
+                ready = not is_profile_usable(db.get_profile(uid())["data"])
+                if ready:
+                    st.button("Erste Bewerbung erstellen", key="tut_done", type="primary", on_click=_close,
+                              args=("generate", True), icon=":material/edit_document:")
+                else:
+                    st.button("Profil vervollständigen", key="tut_done", type="primary", on_click=_close,
+                              args=("profile", True), icon=":material/person:")
             else:
-                seen_before = db.get_user_settings(uid()).get("tutorial_seen")
-                st.button("Fertig" if seen_before else "Los geht's", key="tut_done", type="primary",
-                          on_click=_close, args=(None if seen_before else "profile",),
-                          icon=":material/check:")
+                st.button("Los geht's" if step == "welcome" else "Weiter", key="tut_next", type="primary",
+                          on_click=_go, args=(nxt,), icon=":material/arrow_forward:", icon_position="right")

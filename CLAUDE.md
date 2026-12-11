@@ -23,7 +23,7 @@ maßgeschneiderte Bewerbung als PDF (Typst). Details: `README.md`.
 - `app.py` – Login (Server: E-Mail-Code, erste E-Mail = Admin; lokal: nur E-Mail + Start-Token), Navigation
 - `smartresume/` – Logik (`auth`, `bridge`, `config`, `paths`, `profile`, `db`, `llm`, `prompts`, `generate`, `quality`, `cv_import` (KI-Import, Zusammenführen), `cv_parse` (Import ohne KI, Standard), `scrape`, `render`, `branding`, `secret` (DPAPI für Keys/Passwörter), `backup` (ZIP-Sicherung), `local_ai` (lokale KI: llama-server + Gemma 4 E4B, Ziel 8-GB-GPU))
 - `smartresume/ui/` – Seiten (Bewerbung, Jobs, Profil, Meine Bewerbungen, Einstellungen inkl. Daten & Sicherung, KI einrichten, Hilfe & Info, Verwaltung – nur Server)
-  + `tutorial` (Einführung mit Maskottchen beim ersten Start, SVG), `onboarding` (Leiste „Erste Schritte“)
+  + `tutorial` (Einrichtungs-Assistent beim ersten Start mit Maskottchen, SVG: Lebenslauf → Pflichtangaben → KI → Foto → E-Mail; nutzt die Bausteine der Seiten), `onboarding` (Leiste „Erste Schritte“)
 - Lokal (Fenster-App) keine Admin-/Server-Begriffe; `auth.local_mode()` / `auth.can_configure_ai()`
 - `PRIVACY.md` – Datenschutzerklärung (bei neuen Datenflüssen anpassen!); `packaging/STORE_LISTING.md` – Store-Texte
 - Pfade nur über `paths.py`: Programmdateien = `app_dir()`, Nutzerdaten (`.env`, `data/`) = `home_dir()` (bei der .exe neben der .exe)

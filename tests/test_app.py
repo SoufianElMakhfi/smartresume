@@ -892,7 +892,72 @@ def test_server_mode_shows_no_local_backup_line(env):
     assert not any((b.key or "").startswith("nav_backup") for b in at.sidebar.button)
 
 
-def test_tutorial_on_first_start_and_again_from_help(env, monkeypatch):
+def _wz_title(at):
+    return next(m.value for m in at.markdown if m.value.startswith("<div class=\"tut-title"))
+
+
+def _wz_key(at, key):
+    return next(b for b in at.button if b.key == key)
+
+
+def test_setup_wizard_on_first_start(env, monkeypatch):
+    """Erster Start: Assistent führt durch Lebenslauf → Pflichtangaben → KI → Foto → E-Mail → erste Bewerbung."""
+    from smartresume import local_ai
+    from smartresume.ui import tutorial
+    monkeypatch.setattr(tutorial, "AUTO_SHOW", True)
+    monkeypatch.setattr(local_ai, "hardware_check", lambda devs=None: (False, "Keine passende Grafikkarte."))
+    monkeypatch.setenv("SMARTRESUME_LOCAL", "1")
+    at = _run(AppTest.from_file(APP, default_timeout=60))
+    next(t for t in at.text_input if t.label == "Deine E-Mail-Adresse").input("anna@example.com")
+    _btn(at, "Weiter").click()
+    _run(at)
+    uid = at.session_state.user["id"]
+    assert "Schön, dass du da bist" in _wz_title(at)
+    _wz_key(at, "tut_next").click()
+    _run(at)
+    assert "Lebenslauf hochladen" in _wz_title(at)
+    assert _wz_key(at, "tut_next").disabled                      # ohne Profil geht's nur „Ohne Lebenslauf weiter“
+    _wz_key(at, "tut_no_cv").click()
+    _run(at)
+    assert db.get_user_settings(uid)["setup_step"] == "complete"
+
+    # Pflichtfelder: „Weiter“ erst, wenn alles da ist – Führerschein per Klick, eine Station ohne Lebenslauf
+    assert _wz_key(at, "tut_next").disabled
+    for label, value in [("Vorname *", "Anna"), ("Nachname *", "Beispiel"), ("E-Mail *", "anna@example.com"),
+                         ("Telefon *", "0151 000000"), ("Firma *", "Muster GmbH"), ("Position *", "Verkäuferin")]:
+        next(t for t in at.text_input if t.label == label).input(value)
+    _run(at)
+    assert _wz_key(at, "tut_next").disabled                      # Führerschein fehlt noch
+    next(b for b in at.button_group if b.label == "Führerschein *").set_value("Klasse B")
+    _run(at)
+    prof = db.get_profile(uid)["data"]
+    assert prof["personal"]["driving_license"] == "Klasse B" and prof["experience"][0]["company"] == "Muster GmbH"
+    assert not _wz_key(at, "tut_next").disabled
+    _wz_key(at, "tut_next").click()
+    _run(at)
+    assert "KI" in _wz_title(at) and db.get_user_settings(uid).get("ai_seen")
+    for expected in ("Foto und Unterschrift", "versenden", "Geschafft"):
+        _wz_key(at, "tut_next").click()
+        _run(at)
+        assert expected in _wz_title(at)
+    assert any("USB-Stick" in m.value for m in at.markdown)
+    _wz_key(at, "tut_done").click()
+    _run(at)
+    s = db.get_user_settings(uid)
+    assert s["tutorial_seen"] and s["setup_done"] and at.session_state.page == "generate"
+    assert not any(b.key == "tut_next" for b in at.button)       # kommt nicht wieder
+
+    _btn(at, "Hilfe & Info").click()
+    _run(at)
+    _btn(at, "Einrichtungs-Assistent öffnen").click()
+    _run(at)
+    assert "Schön, dass du da bist" in _wz_title(at)
+    _wz_key(at, "tut_skip").click()
+    _run(at)
+    assert not any(b.key == "tut_next" for b in at.button)
+
+
+def test_setup_wizard_can_be_resumed(env, monkeypatch):
     from smartresume.ui import tutorial
     monkeypatch.setattr(tutorial, "AUTO_SHOW", True)
     monkeypatch.setenv("SMARTRESUME_LOCAL", "1")
@@ -900,45 +965,30 @@ def test_tutorial_on_first_start_and_again_from_help(env, monkeypatch):
     next(t for t in at.text_input if t.label == "Deine E-Mail-Adresse").input("anna@example.com")
     _btn(at, "Weiter").click()
     _run(at)
-    titles = []
-    for _ in range(10):                                       # alle Folien durchklicken
-        titles.append(next(m.value for m in at.markdown if m.value.startswith("<div class=\"tut-title")))
-        nxt = [b for b in at.button if b.key == "tut_next"]
-        if not nxt:
-            break
-        nxt[0].click()
-        _run(at)
-    assert len(titles) == 6 and "Daten bleiben bei dir" in titles[-1]       # lokal: Sicherungsfolie
-    assert any("USB-Stick" in m.value for m in at.markdown)
-    next(b for b in at.button if b.key == "tut_done").click()
+    _wz_key(at, "tut_next").click()
     _run(at)
-    uid = at.session_state.user["id"]
-    assert db.get_user_settings(uid)["tutorial_seen"] and at.session_state.page == "profile"
-    assert not any(b.key == "tut_next" for b in at.button)                  # kommt nicht wieder
-    _btn(at, "Hilfe & Info").click()
+    _wz_key(at, "tut_no_cv").click()
     _run(at)
-    _btn(at, "Einführung noch einmal ansehen").click()
-    _run(at)
-    assert any(b.key == "tut_next" for b in at.button)
-    next(b for b in at.button if b.key == "tut_skip").click()
+    _wz_key(at, "tut_skip").click()                               # „Später“
     _run(at)
     assert not any(b.key == "tut_next" for b in at.button)
+    _wz_key(at, "onboarding_wizard").click()                      # Leiste „Erste Schritte“
+    _run(at)
+    assert "Kurz ergänzen" in _wz_title(at)
 
 
-def test_tutorial_without_ai_slide_for_server_users(env, monkeypatch):
+def test_setup_wizard_without_ai_step_for_server_users(env, monkeypatch):
     from smartresume.ui import tutorial
     monkeypatch.setattr(tutorial, "AUTO_SHOW", True)
     db.create_user("chef@example.com", is_admin=True)
     db.create_user("bernd@example.com")
     at = _login(_run(AppTest.from_file(APP, default_timeout=60)), "bernd@example.com")
-    assert any(m.value.startswith("<div class=\"tut-title") for m in at.markdown)
-    titles = []
-    while True:
-        titles.append(next(m.value for m in at.markdown if m.value.startswith("<div class=\"tut-title")))
-        nxt = [b for b in at.button if b.key == "tut_next"]
-        if not nxt:
-            break
-        nxt[0].click()
-        _run(at)
-    assert len(titles) == 5 and not any("KI wählen" in t for t in titles)
-    assert any("3. Versenden" in t for t in titles)
+    assert "Schön, dass du da bist" in _wz_title(at)
+    assert "Schritt 1 von 6" in next(m.value for m in at.markdown if "wz-steps" in m.value and "aria" in m.value)
+    _wz_key(at, "tut_next").click()
+    _run(at)
+    _wz_key(at, "tut_no_cv").click()
+    _run(at)
+    _wz_key(at, "tut_later").click()                              # Pflichtangaben später
+    _run(at)
+    assert "Foto und Unterschrift" in _wz_title(at)               # KI-Schritt fehlt

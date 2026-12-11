@@ -260,7 +260,7 @@ def _personal(d: dict, new: dict, stored: dict) -> None:
     p = new["personal"]
     c_photo, c_form = st.columns([1, 2], gap="large")
     with c_photo:
-        _photo(stored)
+        photo(stored)
     with c_form:
         c1, c2 = st.columns(2)
         p["first_name"] = c1.text_input("Vorname *", d["personal"]["first_name"], key=_k("first_name"),
@@ -312,7 +312,7 @@ def _personal(d: dict, new: dict, stored: dict) -> None:
                                   placeholder="2–3 Sätze über dich: was du machst, was du kannst, was du suchst.")
 
 
-def _photo(stored: dict) -> None:
+def photo(stored: dict) -> None:
     st.markdown("**Bewerbungsfoto**")
     if stored["photo"]:
         st.image(stored["photo"], width=150)
@@ -514,7 +514,12 @@ def _wishes(d: dict, new: dict, stored: dict) -> None:
     new["design"]["accent_color"] = color
 
     st.markdown("**Unterschrift** (optional, unter dem Anschreiben)")
-    c1, c2 = st.columns([1, 2])
+    signature(stored)
+
+
+def signature(stored: dict, stacked: bool = False) -> None:
+    """Unterschrift hochladen/entfernen (auch im Einrichtungs-Assistenten, dort untereinander)."""
+    c1, c2 = (st.container(), st.container()) if stacked else st.columns([1, 2])
     with c1:
         if stored["signature"]:
             st.image(stored["signature"], width=150)

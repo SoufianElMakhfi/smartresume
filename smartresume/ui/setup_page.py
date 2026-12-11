@@ -319,8 +319,13 @@ def _chat_panel(in_use: str) -> None:
 
 def render() -> None:
     st.title("KI einrichten")
-    _paste_commits()
     st.write("Wähle, wie die KI deine Bewerbungen schreibt. Du kannst jederzeit wechseln.")
+    ai_panel()
+
+
+def ai_panel() -> None:
+    """Die drei Wege samt Einrichtung (Seite „KI einrichten“ und Einrichtungs-Assistent)."""
+    _paste_commits()
     in_use = _in_use()
     recommended = "key"
     if local_ai.supported() and _hardware()[0]:

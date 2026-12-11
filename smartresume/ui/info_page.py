@@ -21,8 +21,9 @@ def render() -> None:
     st.caption(f"{br['app_name']} · Version {__version__}")
 
     from .tutorial import open_tutorial
-    st.button("Einführung noch einmal ansehen", icon=":material/slideshow:", on_click=open_tutorial,
-              help="Die kurze Tour vom ersten Start: wie SmartResume funktioniert und wie du deine Daten sicherst.")
+    st.button("Einrichtungs-Assistent öffnen", icon=":material/auto_fix_high:", on_click=open_tutorial,
+              help="Die Einrichtung vom ersten Start: Lebenslauf, Pflichtangaben, KI, Foto und E-Mail – mit kurzen "
+                   "Erklärungen, wie SmartResume funktioniert und wie du deine Daten sicherst.")
 
     st.subheader("Hilfe & Kontakt")
     st.write("Etwas funktioniert nicht, eine Idee oder eine Frage? Schreib uns – wir antworten so schnell wie möglich.")

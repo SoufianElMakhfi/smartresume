@@ -89,4 +89,8 @@ def render(page: str) -> None:
                 if st.button(f"Weiter: {label}", key="onboarding_next",
                              icon=":material/arrow_forward:"):
                     go(nxt["page"])
+            if not db.get_user_settings(user["id"]).get("setup_done"):
+                from .tutorial import resume_tutorial
+                st.button("Einrichtung fortsetzen", key="onboarding_wizard", type="tertiary",
+                          on_click=resume_tutorial, icon=":material/auto_fix_high:")
             st.button("Ausblenden", key="onboarding_hide", type="tertiary", on_click=_hide)

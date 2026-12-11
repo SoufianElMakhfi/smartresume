@@ -16,7 +16,7 @@ def render() -> None:
     settings = db.get_user_settings(uid())
     mail, data, account = st.tabs(["E-Mail-Versand", DATA_TAB, "Konto"], key="settings_tab", on_change="rerun")
     with mail:
-        _mail_section(settings)
+        mail_section(settings)
     with data:
         _data_section()
     with account:
@@ -69,7 +69,7 @@ def _test_mail(acc: dict, key: str) -> None:
             st.error(str(e), icon=":material/error:")
 
 
-def _mail_section(settings: dict) -> None:
+def mail_section(settings: dict) -> None:
     acc = settings.get("mail") or {}
     ready = mailer.account_ready(acc)
     if ready:
@@ -164,23 +164,30 @@ def _data_section() -> None:
                             "Cloud-Speicher, damit sie eine Windows-Neuinstallation übersteht.")
 
     with st.expander("Sicherung wiederherstellen", icon=":material/restore:"):
-        up = st.file_uploader("Sicherungsdatei (ZIP)", type=["zip"], key="backup_up",
-                              max_upload_size=backup.MAX_BYTES // (1024 * 1024))
-        if up is None:
-            return
-        data = up.getvalue()
-        try:
-            info = backup.read_backup(data)
-        except backup.BackupError as e:
-            st.error(str(e), icon=":material/error:")
-            return
-        when = info["created"].replace("T", " ")[:16]
-        st.write(f"Sicherung vom **{when}**" + (f" · Profil **{info['name']}**" if info["name"] else "")
-                 + f" · **{info['applications']}** Bewerbung(en)")
-        st.warning("Ersetzt dein aktuelles Profil, deine Einstellungen und alle Bewerbungen in diesem Konto.",
-                   icon=":material/warning:")
-        if st.button("Jetzt wiederherstellen", type="primary", icon=":material/restore:"):
-            backup.import_user(uid(), data)
-            st.session_state.draft_uid = None          # Profilseite lädt neu
-            st.toast("Sicherung wiederhergestellt.", icon=":material/check:")
+        if restore_panel():
             st.rerun()
+
+
+def restore_panel() -> bool:
+    """ZIP-Sicherung einspielen (Einstellungen und Einrichtungs-Assistent). True = gerade wiederhergestellt."""
+    up = st.file_uploader("Sicherungsdatei (ZIP)", type=["zip"], key="backup_up",
+                          max_upload_size=backup.MAX_BYTES // (1024 * 1024))
+    if up is None:
+        return False
+    data = up.getvalue()
+    try:
+        info = backup.read_backup(data)
+    except backup.BackupError as e:
+        st.error(str(e), icon=":material/error:")
+        return False
+    when = info["created"].replace("T", " ")[:16]
+    st.write(f"Sicherung vom **{when}**" + (f" · Profil **{info['name']}**" if info["name"] else "")
+             + f" · **{info['applications']}** Bewerbung(en)")
+    st.warning("Ersetzt dein aktuelles Profil, deine Einstellungen und alle Bewerbungen in diesem Konto.",
+               icon=":material/warning:")
+    if st.button("Jetzt wiederherstellen", type="primary", icon=":material/restore:"):
+        backup.import_user(uid(), data)
+        st.session_state.draft_uid = None          # Profilseite lädt neu
+        st.toast("Sicherung wiederhergestellt.", icon=":material/check:")
+        return True
+    return False
