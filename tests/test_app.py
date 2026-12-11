@@ -22,7 +22,8 @@ FAKE_AI = {
     "cover_letter": {"salutation": "Sehr geehrte Frau Brandt,",
                      "p1": "Ihr Kundenportal weiterzuentwickeln passt zu dem, was ich bei Nordwind Commerce täglich tue.",
                      "p2": "Ich betreue dort das Shopify-System technisch und habe 95+ PageSpeed Scores erreicht.",
-                     "p3": "Ich kläre Anforderungen früh und liefere in kleinen Schritten.",
+                     "p3": "Ich kläre Anforderungen früh und liefere in kleinen Schritten. "
+                           + " ".join(["wort"] * 130),           # Länge wie echt (sonst „zu knapp“ → Korrektur)
                      "p4": "Ich freue mich auf ein Gespräch."},
     "gaps": ["Vue.js"],
 }

@@ -143,10 +143,13 @@ def check_application(structured: dict, profile: dict, job_text: str = "", extra
     # 1) Übertreibung
     for w in INFLATION:
         if w in low:
+            # Wo steht es? Sonst sucht die automatische Korrektur nur im Anschreiben (Live-Test 12/2026)
+            where = " (im Text „Über mich“)" if w in summary.lower() and w not in letter.lower() else ""
             if w.strip() in FORBIDDEN_INFLATION:   # im Prompt ausdrücklich verboten → automatische Korrektur
-                add("error", f"Übertreibung: „{w.strip()}“ – klingt nach mehr Erfahrung, als das Profil belegt.")
+                add("error", f"Übertreibung{where}: „{w.strip()}“ – klingt nach mehr Erfahrung, als das Profil belegt.")
             else:
-                add("warn", f"Mögliche Übertreibung: „{w.strip()}“ – nur verwenden, wenn das Profil es klar belegt.")
+                add("warn", f"Mögliche Übertreibung{where}: „{w.strip()}“ – nur verwenden, wenn das Profil es klar "
+                            "belegt.")
     years_have = total_experience_years(profile)
     for m in YEARS_RE.finditer(full):
         claimed = int(m.group(1))
@@ -222,8 +225,12 @@ def check_application(structured: dict, profile: dict, job_text: str = "", extra
     words = len(letter.split())
     if words > 240:
         add("warn", f"Anschreiben hat {words} Wörter – passt evtl. nicht auf eine Seite (Ziel ≤ 210).")
-    elif words < 90 and letter.strip():
-        add("warn", f"Anschreiben hat nur {words} Wörter – wirkt eventuell zu knapp.")
+    elif words < (90 if structured.get("employment_type") == "Minijob" else 140) and letter.strip():
+        # Kein Fehler, aber automatisch nachbessern lassen (kleine Modelle schreiben oft nur ~100 Wörter)
+        add("warn", f"Anschreiben hat nur {words} Wörter – wirkt zu knapp (Ziel 150–210). Ausbauen mit konkreten, "
+                    "wahren Details aus dem Profil (Tätigkeiten, Projekte, Ergebnisse, die zur Anzeige passen) – "
+                    "keine Floskeln, keine neuen Fakten.")
+        findings[-1]["fix"] = True
     for job in structured.get("experience", []):
         for b in job.get("bullets", []):
             if len(b) > max_bullet_chars:
@@ -232,4 +239,6 @@ def check_application(structured: dict, profile: dict, job_text: str = "", extra
 
 
 def blocking_problems(findings: list[dict]) -> list[str]:
-    return [f["msg"] for f in findings if f["level"] == "error" and f["field"] == "cover_letter"]
+    """Was die automatische Korrektur angeht: Fehler im Anschreiben und Hinweise mit „fix“ (z. B. zu knapp)."""
+    return [f["msg"] for f in findings
+            if f["field"] == "cover_letter" and (f["level"] == "error" or f.get("fix"))]

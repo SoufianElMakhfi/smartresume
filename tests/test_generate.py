@@ -26,6 +26,7 @@ def profile():
     })
 
 
+FILL = " ".join(["wort"] * 150)       # neutrale Länge: sonst gilt das Anschreiben als zu knapp
 AI_ANSWER = {
     "job": {"company": "Beispiel AG", "job_title": "Werkstudent Frontend", "contact_person": "Frau Weber",
             "zip_city": "10115 Berlin", "asks_salary": False},
@@ -38,7 +39,7 @@ AI_ANSWER = {
     ],
     "skills": [{"ref": "S1", "items": ["React", "TypeScript", "Kubernetes"]},  # Kubernetes erfunden
                {"ref": "S9", "category": "Erfunden", "items": ["Docker"]}],
-    "cover_letter": {"salutation": "Sehr geehrte Frau Weber,", "p1": "a", "p2": "b", "p3": "c", "p4": "d"},
+    "cover_letter": {"salutation": "Sehr geehrte Frau Weber,", "p1": FILL, "p2": "b", "p3": "c", "p4": "d"},
     "gaps": ["Vue.js"],
 }
 
@@ -98,8 +99,9 @@ def test_quality_flags_inflation_weakness_and_facts(profile):
     assert "„37“" in msgs                  # erfundene Zahl
     assert "Platzhalter" in msgs
     assert "Gehalt" in msgs
-    # 10 Jahre, Platzhalter, Gehalt, erfundene Zahlen 10/37/50.000, „Experte“ (ausdrücklich verboten)
-    assert len(quality.blocking_problems(f)) == 7
+    # 10 Jahre, Platzhalter, Gehalt, erfundene Zahlen 10/37/50.000, „Experte“ (ausdrücklich verboten), zu knapp
+    assert len(quality.blocking_problems(f)) == 8
+    assert any("zu knapp" in m for m in quality.blocking_problems(f))
 
 
 def test_quality_clean_text_has_no_errors(profile):
@@ -135,7 +137,7 @@ CFG = {"label": "Fake", "provider": "fake", "model": "fake", "key_env": "K"}
 def test_generate_end_to_end_with_repair(profile, monkeypatch):
     bad = json.loads(json.dumps(AI_ANSWER))
     bad["cover_letter"]["p4"] = "Gerne nenne ich [Gehaltsvorstellung]."
-    fixed = {"salutation": "Sehr geehrte Frau Weber,", "p1": "a", "p2": "b", "p3": "c",
+    fixed = {"salutation": "Sehr geehrte Frau Weber,", "p1": FILL, "p2": "b", "p3": "c",
              "p4": "Ich freue mich auf ein Gespräch."}
     calls = _fake(monkeypatch, [bad, fixed])
     res = generate.generate_application(profile, "Cookie\nWir suchen Werkstudent Frontend (React)", "Werkstudent",
@@ -152,7 +154,7 @@ def test_repair_gets_second_attempt(profile, monkeypatch):
     """Live-Test 12/2026 (Gemma 4 E4B lokal): Der 1. Korrekturversuch ließ einen Fehler stehen."""
     bad = json.loads(json.dumps(AI_ANSWER))
     bad["cover_letter"]["p4"] = "Gerne nenne ich [Gehaltsvorstellung]."
-    still_bad = {"salutation": "Sehr geehrte Frau Weber,", "p1": "a", "p2": "b", "p3": "c", "p4": "Gerne [Gehalt]."}
+    still_bad = {"salutation": "Sehr geehrte Frau Weber,", "p1": FILL, "p2": "b", "p3": "c", "p4": "Gerne [Gehalt]."}
     fixed = dict(still_bad, p4="Ich freue mich auf ein Gespräch.")
     calls = _fake(monkeypatch, [bad, still_bad, fixed])
     res = generate.generate_application(profile, "Stelle", "Vollzeit", CFG, "key")
@@ -297,3 +299,31 @@ def test_skills_land_in_their_own_category(profile):
     by = {c["category"]: c["items"] for c in s["skills"]}
     assert a in by[cats[0]["category"]] and b in by[cats[1]["category"]]
     assert "Technik" not in by and "Kubernetes" not in str(by)
+
+
+def test_too_short_letter_is_repaired_but_only_a_warning(profile, monkeypatch):
+    """Live-Test 12/2026 (Gemini Flash-Lite): nur 96 Wörter statt 150–210 – rutschte ohne Hinweis durch."""
+    short = json.loads(json.dumps(AI_ANSWER))
+    short["cover_letter"]["p1"] = " ".join(["wort"] * 100)
+    longer = dict(short["cover_letter"], p1=FILL)
+    calls = _fake(monkeypatch, [short, longer])
+    res = generate.generate_application(profile, "Stelle", "Vollzeit", CFG, "key")
+    assert res.repaired and len(calls) == 2
+    assert "längeren Text" in calls[1][0] and "zu knapp" in calls[1][1]
+    s = generate.assemble(json.loads(json.dumps(short)), profile, "Minijob")
+    assert not quality.blocking_problems(quality.check_application(s, profile))   # Minijob: kurz ist gewollt
+    s = generate.assemble(json.loads(json.dumps(short)), profile, "Vollzeit")
+    f = [x for x in quality.check_application(s, profile) if "zu knapp" in x["msg"]]
+    assert f and f[0]["level"] == "warn"                                          # angezeigt als Hinweis
+
+
+def test_repair_can_fix_inflation_in_summary(profile, monkeypatch):
+    """Live-Test 12/2026 (Flash-Lite): „fundiert“ stand nur im Über-mich-Text – die Korrektur sah ihn nicht."""
+    bad = json.loads(json.dumps(AI_ANSWER))
+    bad["summary"] = "Ich bringe fundierte Kenntnisse in React mit."
+    fixed = dict(bad["cover_letter"], summary="Ich entwickle seit 2023 React-Anwendungen.")
+    calls = _fake(monkeypatch, [bad, fixed])
+    res = generate.generate_application(profile, "Stelle", "Vollzeit", CFG, "key")
+    assert '"summary": "Ich bringe fundierte' in calls[1][1] and "im Text „Über mich“" in calls[1][1]
+    assert res.structured["summary"] == "Ich entwickle seit 2023 React-Anwendungen." and len(calls) == 2
+    assert not quality.blocking_problems(res.findings)

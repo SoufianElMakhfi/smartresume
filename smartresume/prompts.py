@@ -110,8 +110,15 @@ def build_user_prompt(profile: dict, job_text: str, employment_type: str,
 
 
 REPAIR_SYSTEM = """Du überarbeitest ein deutsches Bewerbungsanschreiben. Behebe AUSSCHLIESSLICH die genannten Probleme,
-ändere sonst so wenig wie möglich. Keine neuen Fakten. Gleiche Länge (±10 %).
-Antworte nur mit JSON: {"salutation": "…", "p1": "…", "p2": "…", "p3": "…", "p4": "…"}"""
+ändere sonst so wenig wie möglich. Keine neuen Fakten – alles muss im PROFIL stehen.
+Gleiche Länge (±10 %) – außer ein Problem verlangt ausdrücklich einen längeren Text. Beim Ausbauen:
+- nur Tätigkeiten, Projekte und Ergebnisse aus dem PROFIL, jede bei genau der Firma/dem Projekt, wo sie dort steht
+- kein Gehalt und keinen Eintrittstermin ergänzen, wenn sie nicht schon im Text stehen
+- keine Steigerungen wie „fundiert“, „umfassend“, „tiefgreifend“, „Experte“, keine Floskeln wie „hands-on“ oder
+  „von meiner Eignung überzeugen“
+Vollständige, grammatisch korrekte Sätze. "summary" ist der Kurztext „Über mich“ auf dem Deckblatt – nur ändern,
+wenn ein Problem ihn betrifft (z. B. ein Wort, das nur dort steht).
+Antworte nur mit JSON: {"salutation": "…", "p1": "…", "p2": "…", "p3": "…", "p4": "…", "summary": "…"}"""
 
 
 def build_repair_prompt(cover_letter: dict, problems: list[str], profile: dict) -> str:

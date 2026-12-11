@@ -318,13 +318,18 @@ def finish(ai: dict, profile: dict, job_text: str, employment_type: str, extra_i
 
 
 def apply_repair(structured: dict, data: dict) -> None:
-    """Übernimmt die korrigierten Absätze einer Reparatur-Antwort ins Anschreiben."""
+    """Übernimmt die korrigierten Absätze (und den „Über mich“-Text) einer Reparatur-Antwort."""
     for k, v in normalize_text(data or {}).items():
         if k in REPAIR_KEYS and str(v).strip():
-            structured["cover_letter"][k] = str(v).strip()
+            if k == "summary":
+                structured["summary"] = str(v).strip()
+            else:
+                structured["cover_letter"][k] = str(v).strip()
 
 
-REPAIR_KEYS = ("salutation", "p1", "p2", "p3", "p4")
+# „summary“ (Über mich, Deckblatt) gehört dazu: Die Prüfung liest ihn mit – sonst bliebe dort z. B. eine
+# Übertreibung stehen, die keine Korrektur des Anschreibens beheben kann.
+REPAIR_KEYS = ("salutation", "p1", "p2", "p3", "p4", "summary")
 
 
 def validate_repair(data: dict) -> list[str]:
@@ -332,7 +337,8 @@ def validate_repair(data: dict) -> list[str]:
 
 
 def repair_prompts(structured: dict, problems: list[str], profile: dict) -> tuple[str, str]:
-    cl = {k: structured["cover_letter"].get(k, "") for k in REPAIR_KEYS}
+    cl = {k: structured["cover_letter"].get(k, "") for k in REPAIR_KEYS if k != "summary"}
+    cl["summary"] = structured.get("summary", "")
     return prompts.REPAIR_SYSTEM, prompts.build_repair_prompt(cl, problems, profile)
 
 
