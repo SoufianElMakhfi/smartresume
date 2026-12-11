@@ -328,7 +328,7 @@ def _review() -> None:
             st.session_state.review_rev += 1
         cl[p_key] = _text_block(label, p_key, cl.get(p_key, ""), h, lambda p=p_key: cl[p], _set, picked)
     words = len(" ".join(cl.get(p, "") for p in ("p1", "p2", "p3", "p4")).split())
-    st.caption(f"{words} Wörter (Ziel: 150–210 für eine Seite)")
+    st.caption(f"{words} Wörter (Ziel: 140–180, damit alles auf eine Seite passt)")
 
     # ── Deckblatt-Text ────────────────────────────────────────────────────
     def _set_summary(v):

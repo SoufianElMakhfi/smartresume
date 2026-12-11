@@ -112,3 +112,17 @@ def test_icons_follow_accent_color(monkeypatch, tmp_path):
     p = _profile()
     render.render_pdf(_structured(p), p, accent="#7A1F2B")
     assert "#7A1F2B" in captured["svg"] and "#0F5F6E" not in captured["svg"]
+
+
+@needs_typst
+def test_letter_with_180_words_fits_on_one_page():
+    """Ziel 140–180 Wörter: muss auch mit voller Empfängeradresse und Unterschrift auf Seite 2 passen."""
+    p = _profile()
+    words = ("Bei Nordwind Commerce betreue ich das Shopify-System technisch und optimiere die Ladezeiten auf 95+ "
+             "PageSpeed Scores, zuvor entwickelte ich bei Pixelwerk Digital Kundenwebsites mit Next.js. ").split() * 20
+    para = lambda a, b: " ".join(words[a:b]) + "."
+    s = _structured(p, p1=para(0, 40), p2=para(40, 100), p3=para(100, 145), p4=para(145, 180))
+    s["cover_letter"].update(contact_person="Frau Dr. Beispielname", street="Musterallee 123",
+                             department="Personalabteilung")
+    pdf = render.render_pdf(s, p, signature=(Path(__file__).resolve().parent / "fixtures" / "signature.png").read_bytes())
+    assert render.count_pages(pdf) == 3

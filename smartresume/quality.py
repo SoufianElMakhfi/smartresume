@@ -223,11 +223,14 @@ def check_application(structured: dict, profile: dict, job_text: str = "", extra
 
     # 7) Länge
     words = len(letter.split())
-    if words > 240:
-        add("warn", f"Anschreiben hat {words} Wörter – passt evtl. nicht auf eine Seite (Ziel ≤ 210).")
-    elif words < (90 if structured.get("employment_type") == "Minijob" else 140) and letter.strip():
+    # Eine Seite: mit voller Empfängeradresse und Unterschrift passen ~190 Wörter (Render-Test), Ziel 140–180
+    if words > 185:
+        add("warn", f"Anschreiben hat {words} Wörter – passt so nicht sicher auf eine Seite (Ziel 140–180). Auf etwa "
+                    "170 Wörter kürzen: Wiederholungen und allgemeine Sätze streichen, konkrete Belege behalten.")
+        findings[-1]["fix"] = True
+    elif words < (90 if structured.get("employment_type") == "Minijob" else 120) and letter.strip():
         # Kein Fehler, aber automatisch nachbessern lassen (kleine Modelle schreiben oft nur ~100 Wörter)
-        add("warn", f"Anschreiben hat nur {words} Wörter – wirkt zu knapp (Ziel 150–210). Ausbauen mit konkreten, "
+        add("warn", f"Anschreiben hat nur {words} Wörter – wirkt zu knapp (Ziel 140–180). Ausbauen mit konkreten, "
                     "wahren Details aus dem Profil (Tätigkeiten, Projekte, Ergebnisse, die zur Anzeige passen) – "
                     "keine Floskeln, keine neuen Fakten.")
         findings[-1]["fix"] = True

@@ -54,7 +54,7 @@ Gehalt, Eintrittstermin, Kündigungsfrist NIE selbst erwähnen – das ergänzt 
 - Bringe die wichtigsten zutreffenden Begriffe der Anzeige natürlich unter – nur wo sie wahr sind, kein Aneinanderreihen von Schlagwörtern.
 - keywords: die 8–15 wichtigsten Anforderungen der Anzeige (Fachkenntnisse, Tools, Qualifikationen, Fachbegriffe) als kurze Begriffe (EIN Begriff pro Eintrag, also "HTML" und "CSS" getrennt) in exakter Schreibweise der Anzeige, wichtigste zuerst – AUCH die, die im Profil FEHLEN (dann "profile": ""), sonst ist der Abgleich wertlos. "profile" = der Eintrag aus dem PROFIL bzw. den ZUSATZANGABEN, der DASSELBE meint (wörtlich so, wie er dort steht). Nur verwandt ist nicht dasselbe ("Excel" ≠ "Power BI").
 
-# ANSCHREIBEN (eine A4-Seite, 150–210 Wörter gesamt)
+# ANSCHREIBEN (eine A4-Seite, 140–180 Wörter gesamt – mehr passt mit Adresse und Unterschrift nicht auf die Seite)
 - Anrede: Ansprechpartner aus der Anzeige verwenden, falls genannt ("Sehr geehrte Frau Müller," / "Sehr geehrter Herr Schmidt,"), sonst "Sehr geehrte Damen und Herren,". Duzt die Anzeige durchgehend, darf "Hallo [Vorname]," bzw. "Hallo zusammen," und Du verwendet werden – dann konsequent.
 - p1 (1–2 Sätze): Konkreter Bezug zu einer Aufgabe/einem Produkt aus der Anzeige + warum der Bewerber genau dafür passt. Kein generischer Einstieg.
 - p2 (2–3 Sätze): Die 1–2 stärksten Belege aus dem Profil zu den Kernaufgaben der Stelle, mit Ergebnis. Ggf. ein Brückensatz zu einer Lücke.
@@ -111,7 +111,7 @@ def build_user_prompt(profile: dict, job_text: str, employment_type: str,
 
 REPAIR_SYSTEM = """Du überarbeitest ein deutsches Bewerbungsanschreiben. Behebe AUSSCHLIESSLICH die genannten Probleme,
 ändere sonst so wenig wie möglich. Keine neuen Fakten – alles muss im PROFIL stehen.
-Gleiche Länge (±10 %) – außer ein Problem verlangt ausdrücklich einen längeren Text. Beim Ausbauen:
+Gleiche Länge (±10 %) – außer ein Problem verlangt ausdrücklich einen längeren oder kürzeren Text. Beim Ausbauen:
 - nur Tätigkeiten, Projekte und Ergebnisse aus dem PROFIL, jede bei genau der Firma/dem Projekt, wo sie dort steht
 - kein Gehalt und keinen Eintrittstermin ergänzen, wenn sie nicht schon im Text stehen
 - keine Steigerungen wie „fundiert“, „umfassend“, „tiefgreifend“, „Experte“, keine Floskeln wie „hands-on“ oder

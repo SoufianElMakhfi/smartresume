@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -309,7 +310,7 @@ def test_too_short_letter_is_repaired_but_only_a_warning(profile, monkeypatch):
     calls = _fake(monkeypatch, [short, longer])
     res = generate.generate_application(profile, "Stelle", "Vollzeit", CFG, "key")
     assert res.repaired and len(calls) == 2
-    assert "längeren Text" in calls[1][0] and "zu knapp" in calls[1][1]
+    assert "längeren oder kürzeren Text" in calls[1][0] and "zu knapp" in calls[1][1]
     s = generate.assemble(json.loads(json.dumps(short)), profile, "Minijob")
     assert not quality.blocking_problems(quality.check_application(s, profile))   # Minijob: kurz ist gewollt
     s = generate.assemble(json.loads(json.dumps(short)), profile, "Vollzeit")
@@ -327,3 +328,15 @@ def test_repair_can_fix_inflation_in_summary(profile, monkeypatch):
     assert '"summary": "Ich bringe fundierte' in calls[1][1] and "im Text „Über mich“" in calls[1][1]
     assert res.structured["summary"] == "Ich entwickle seit 2023 React-Anwendungen." and len(calls) == 2
     assert not quality.blocking_problems(res.findings)
+
+
+def test_too_long_letter_gets_shortened():
+    """Über ~190 Wörtern rutscht die Unterschrift auf eine eigene Seite (Render-Test) → automatisch kürzen."""
+    from smartresume.profile import from_legacy_master
+    p = from_legacy_master(json.loads((Path(__file__).resolve().parent / "fixtures" / "sample_profile.json")
+                                      .read_text(encoding="utf-8")))
+    long = json.loads(json.dumps(AI_ANSWER))
+    long["cover_letter"]["p1"] = " ".join(["wort"] * 200)
+    s = generate.assemble(long, p, "Vollzeit")
+    msgs = quality.blocking_problems(quality.check_application(s, p))
+    assert any("kürzen" in m and "eine Seite" in m for m in msgs)
