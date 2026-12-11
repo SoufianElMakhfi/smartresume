@@ -155,13 +155,13 @@ def _data_section() -> None:
             "Letzte Sicherung: heute." if age == 0 else f"Letzte Sicherung: vor {age} Tag{'en' if age > 1 else ''}.")
     st.markdown(f"**{last}** Die Sicherung enthält dein Profil (mit Foto und Unterschrift), deine Einstellungen "
                 "und alle Bewerbungen samt PDF. Nicht enthalten sind Passwörter und KI-Keys.")
-    with st.container(horizontal=True):     # Knöpfe in natürlicher Breite nebeneinander
-        if st.button("Sicherung erstellen", icon=":material/inventory_2:"):
-            st.session_state.backup_zip = backup.export_user(uid())
-        if st.session_state.get("backup_zip"):
-            st.download_button("Sicherung herunterladen", st.session_state.backup_zip, file_name=backup.filename(),
-                               mime="application/zip", type="primary", icon=":material/download:",
-                               on_click=mark_backup)
+    # Ein Klick: Die ZIP entsteht erst beim Klicken (eigener Thread → Nutzer-ID fest übergeben, keine Sitzung).
+    # In der Fenster-App fragt Windows per „Speichern unter“, wohin (pywebview: ALLOW_DOWNLOADS).
+    user_id = uid()
+    st.download_button("Sicherung herunterladen", lambda: backup.export_user(user_id), file_name=backup.filename(),
+                       mime="application/zip", type="primary", icon=":material/download:", on_click=mark_backup,
+                       help="Speichert alles als eine ZIP-Datei – am besten auf einen USB-Stick oder in deinen "
+                            "Cloud-Speicher, damit sie eine Windows-Neuinstallation übersteht.")
 
     with st.expander("Sicherung wiederherstellen", icon=":material/restore:"):
         up = st.file_uploader("Sicherungsdatei (ZIP)", type=["zip"], key="backup_up",
@@ -182,6 +182,5 @@ def _data_section() -> None:
         if st.button("Jetzt wiederherstellen", type="primary", icon=":material/restore:"):
             backup.import_user(uid(), data)
             st.session_state.draft_uid = None          # Profilseite lädt neu
-            st.session_state.pop("backup_zip", None)
             st.toast("Sicherung wiederhergestellt.", icon=":material/check:")
             st.rerun()

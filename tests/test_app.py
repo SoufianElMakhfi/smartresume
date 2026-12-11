@@ -812,9 +812,8 @@ def test_settings_backup_section(env):
     _btn(at, "Einstellungen").click()
     _run(at)
     assert [t.label for t in at.tabs] == ["E-Mail-Versand", "Daten & Sicherung", "Konto"]
-    _btn(at, "Sicherung erstellen").click()
-    _run(at)
-    assert at.session_state.backup_zip[:2] == b"PK"                 # ZIP liegt zum Herunterladen bereit
+    dl = next(d for d in at.get("download_button") if d.proto.label == "Sicherung herunterladen")
+    assert dl.proto.deferred_file_id and "USB-Stick" in dl.proto.help   # ein Klick: ZIP entsteht erst dann
 
 
 def test_info_page_has_privacy_report_and_licenses(env):
