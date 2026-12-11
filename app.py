@@ -418,7 +418,11 @@ def _main() -> None:
         if BR["footer"]:
             st.caption(BR["footer"])
 
-    from smartresume.ui import onboarding
+    from smartresume.ui import onboarding, tutorial
+    if tutorial.should_show():             # Einführung beim ersten Start (oder aus „Hilfe & Info“)
+        tutorial.render()
+        _write_cookie(st.session_state.get("session_token", ""))
+        return
     if st.session_state.page == "setup":
         onboarding.mark_ai_seen()
     reviewing = st.session_state.page == "generate" and st.session_state.get("gen_step", "input") != "input"

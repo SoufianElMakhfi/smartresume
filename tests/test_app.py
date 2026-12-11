@@ -51,6 +51,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("SMARTRESUME_MODELS", str(models))
     monkeypatch.setenv("SMARTRESUME_BRANDING", str(tmp_path / "branding.json"))
     monkeypatch.setenv("FAKE_KEY", "x")
+    from smartresume.ui import tutorial
+    monkeypatch.setattr(tutorial, "AUTO_SHOW", False)        # Einführung hat einen eigenen Test
     calls = []
 
     def fake(cfg, key, system, user, json_mode, max_tokens, temperature):
@@ -888,3 +890,55 @@ def test_server_mode_shows_no_local_backup_line(env):
     _user_with_profile()
     at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
     assert not any((b.key or "").startswith("nav_backup") for b in at.sidebar.button)
+
+
+def test_tutorial_on_first_start_and_again_from_help(env, monkeypatch):
+    from smartresume.ui import tutorial
+    monkeypatch.setattr(tutorial, "AUTO_SHOW", True)
+    monkeypatch.setenv("SMARTRESUME_LOCAL", "1")
+    at = _run(AppTest.from_file(APP, default_timeout=60))
+    next(t for t in at.text_input if t.label == "Deine E-Mail-Adresse").input("anna@example.com")
+    _btn(at, "Weiter").click()
+    _run(at)
+    titles = []
+    for _ in range(10):                                       # alle Folien durchklicken
+        titles.append(next(m.value for m in at.markdown if m.value.startswith("<div class=\"tut-title")))
+        nxt = [b for b in at.button if b.key == "tut_next"]
+        if not nxt:
+            break
+        nxt[0].click()
+        _run(at)
+    assert len(titles) == 6 and "Daten bleiben bei dir" in titles[-1]       # lokal: Sicherungsfolie
+    assert any("USB-Stick" in m.value for m in at.markdown)
+    next(b for b in at.button if b.key == "tut_done").click()
+    _run(at)
+    uid = at.session_state.user["id"]
+    assert db.get_user_settings(uid)["tutorial_seen"] and at.session_state.page == "profile"
+    assert not any(b.key == "tut_next" for b in at.button)                  # kommt nicht wieder
+    _btn(at, "Hilfe & Info").click()
+    _run(at)
+    _btn(at, "Einführung noch einmal ansehen").click()
+    _run(at)
+    assert any(b.key == "tut_next" for b in at.button)
+    next(b for b in at.button if b.key == "tut_skip").click()
+    _run(at)
+    assert not any(b.key == "tut_next" for b in at.button)
+
+
+def test_tutorial_without_ai_slide_for_server_users(env, monkeypatch):
+    from smartresume.ui import tutorial
+    monkeypatch.setattr(tutorial, "AUTO_SHOW", True)
+    db.create_user("chef@example.com", is_admin=True)
+    db.create_user("bernd@example.com")
+    at = _login(_run(AppTest.from_file(APP, default_timeout=60)), "bernd@example.com")
+    assert any(m.value.startswith("<div class=\"tut-title") for m in at.markdown)
+    titles = []
+    while True:
+        titles.append(next(m.value for m in at.markdown if m.value.startswith("<div class=\"tut-title")))
+        nxt = [b for b in at.button if b.key == "tut_next"]
+        if not nxt:
+            break
+        nxt[0].click()
+        _run(at)
+    assert len(titles) == 5 and not any("KI wählen" in t for t in titles)
+    assert any("3. Versenden" in t for t in titles)

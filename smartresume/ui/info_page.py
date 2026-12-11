@@ -20,6 +20,10 @@ def render() -> None:
     st.title("Hilfe & Info")
     st.caption(f"{br['app_name']} · Version {__version__}")
 
+    from .tutorial import open_tutorial
+    st.button("Einführung noch einmal ansehen", icon=":material/slideshow:", on_click=open_tutorial,
+              help="Die kurze Tour vom ersten Start: wie SmartResume funktioniert und wie du deine Daten sicherst.")
+
     st.subheader("Hilfe & Kontakt")
     st.write("Etwas funktioniert nicht, eine Idee oder eine Frage? Schreib uns – wir antworten so schnell wie möglich.")
     problem = report_url("Problem / Feedback", "Was ist passiert bzw. was wünschst du dir?\n\n")
