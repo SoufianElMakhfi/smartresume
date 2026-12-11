@@ -274,13 +274,13 @@ def _status(findings: list[dict], s: dict, prof: dict, g: dict) -> None:
     with st.container(border=True, horizontal=True, vertical_alignment="center", key="review_status"):
         if errors:
             st.markdown(f":red[:material/block:] **{errors} Problem{'e' if errors > 1 else ''} im Text** – "
-                        "Details und automatische Korrektur unten beim Qualitäts-Check.")
+                        "unten beim Qualitäts-Check beheben.")
         elif warns:
-            st.markdown(f":orange[:material/warning:] **{warns} Hinweis{'e' if warns > 1 else ''}** – kurz unten "
-                        "beim Qualitäts-Check ansehen, dann PDF erstellen.")
+            st.markdown(f":orange[:material/warning:] **{warns} Hinweis{'e' if warns > 1 else ''}** – unten beim "
+                        "Qualitäts-Check.")
         else:
-            st.markdown(":green[:material/check_circle:] **Keine Auffälligkeiten** – nicht übertrieben, nicht zu "
-                        "schwach. Lies den Text einmal durch, dann kann das PDF raus.")
+            st.markdown(":green[:material/check_circle:] **Keine Auffälligkeiten** – einmal durchlesen, dann "
+                        "kann das PDF raus.")
         if st.button("PDF erstellen", key="pdf_top", type="primary", icon=":material/picture_as_pdf:",
                      width="content"):
             _make_pdf(s, prof, g)

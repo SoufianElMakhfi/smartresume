@@ -34,6 +34,7 @@ def pyinstaller_args(onefile: bool = True) -> list[str]:
         "--add-data", f"app.py{SEP}.",
         "--add-data", f"template.typ{SEP}.",
         "--add-data", f"fonts{SEP}fonts",
+        "--add-data", f"static{SEP}static",       # Lexend für die Oberfläche (Streamlit-Static-Serving)
         "--add-data", f"icons{SEP}icons",
         "--add-data", f"LICENSE{SEP}.",
         "--add-data", f"PRIVACY.md{SEP}.",

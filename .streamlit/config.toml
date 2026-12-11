@@ -1,5 +1,6 @@
 [server]
 headless = true
+enableStaticServing = true   # static/: Lexend-Schrift für die Oberfläche (wie in den PDFs)
 maxUploadSize = 200   # nur für Sicherungen; die übrigen Upload-Felder begrenzen auf 10 MB
 
 [browser]
@@ -12,8 +13,15 @@ toolbarMode = "viewer"     # kein „Deploy“-Knopf / Entwicklermenü
 base = "light"
 primaryColor = "#0F5F6E"            # Petrol (wie die PDFs)
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#EEF3F4"
+secondaryBackgroundColor = "#F3F6F7"
 textColor = "#1B2329"
+font = "Lexend"                     # @font-face in app.py (static/), gleiche Schrift wie die PDFs
+headingFont = "Lexend"
+baseFontSize = 15                   # Lexend läuft breit – 15 px liest sich wie 16 px Standardschrift
+baseRadius = "0.6rem"
+borderColor = "#D6DFE1"
+showWidgetBorder = true             # Eingabefelder weiß mit feiner Linie statt grau gefüllt
+# Gleiche Werte in launcher.py (server_args) – die .exe liest diese Datei nicht
 
 # Port bei Hostern (Railway/Render …) per Startbefehl setzen:
 #   streamlit run app.py --server.port $PORT

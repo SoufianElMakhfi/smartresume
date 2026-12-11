@@ -25,6 +25,27 @@ from smartresume.branding import load_branding  # noqa: E402
 BR = load_branding()
 st.set_page_config(page_title=BR["app_name"], page_icon=BR["page_icon"] or None, layout="centered")
 st.markdown("""<style>
+  /* Lexend wie in den PDFs – liegt in static/ (Streamlit-Static-Serving) */
+  @font-face { font-family: "Lexend"; src: url("./app/static/Lexend-Regular.ttf") format("truetype");
+               font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Lexend"; src: url("./app/static/Lexend-Medium.ttf") format("truetype");
+               font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Lexend"; src: url("./app/static/Lexend-SemiBold.ttf") format("truetype");
+               font-weight: 600 700; font-display: swap; }
+  /* Überschriften ruhiger: kleiner, halbfett, dunkles Petrol statt Schwarz */
+  h1 { font-size: 2rem !important; font-weight: 600 !important; color: #0B3A43 !important;
+       letter-spacing: -0.015em; }
+  h2 { font-size: 1.35rem !important; font-weight: 600 !important; color: #0B3A43 !important; }
+  h3 { font-size: 1.12rem !important; font-weight: 600 !important; color: #0B3A43 !important; }
+  /* Eingabefelder weiß mit feiner Linie; Fokus in Petrol */
+  [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="input"] input,
+  .stTextArea div:has(> textarea), .stTextInput div:has(> input), .stNumberInput div:has(> input),
+  .stTextInput input, .stNumberInput input { background-color: #FFFFFF !important; }
+  [data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within,
+  .stTextArea div:has(> textarea):focus-within, .stTextInput div:has(> input):focus-within { border-color: #0F5F6E !important;
+       box-shadow: 0 0 0 3px rgba(15, 95, 110, 0.12); }
+  [data-testid="stSidebar"] { background-color: #F1F5F6; border-right: 1px solid #E2E9EB; }
+  button[kind] p, [data-testid^="stBaseButton"] p { font-weight: 500; }
   [data-testid="stDecoration"], footer, #MainMenu { display: none !important; }
   h1 a, h2 a, h3 a { display: none !important; }
   .block-container { padding-top: 2.2rem; }
@@ -287,7 +308,7 @@ _NAV_CSS = """<style>
     border: 0; border-radius: 8px; background: transparent; color: #1B2329; box-shadow: none;
   }
   [class*="st-key-nav_group_"] button > div { justify-content: flex-start; gap: 0.6rem; }
-  [class*="st-key-nav_group_"] button p { font-size: 0.95rem; font-weight: 400; }
+  [class*="st-key-nav_group_"] button p { font-size: 0.95rem; font-weight: 400 !important; }
   [class*="st-key-nav_group_"] button:hover:not(:disabled) { background: rgba(15, 95, 110, 0.07); color: #0F5F6E; }
   [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"] {
     background: #FFFFFF; color: #0F5F6E; box-shadow: inset 3px 0 0 #0F5F6E;
@@ -300,7 +321,7 @@ _NAV_CSS = """<style>
   .st-key-nav_status button, .st-key-nav_account button {
     justify-content: flex-start; min-height: 0; padding: 0.15rem 0; color: #5B6770;
   }
-  .st-key-nav_status button p, .st-key-nav_account button p { font-size: 0.85rem; }
+  .st-key-nav_status button p, .st-key-nav_account button p { font-size: 0.85rem; font-weight: 400 !important; }
   .st-key-nav_status button:hover, .st-key-nav_account button:hover { color: #0F5F6E; }
   .st-key-nav_profile_status button { color: #9A5B00; }
   .st-key-nav_account { margin-top: 1.6rem; padding-top: 0.9rem; border-top: 1px solid rgba(15, 95, 110, 0.15); }

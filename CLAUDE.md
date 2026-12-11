@@ -32,6 +32,7 @@ maßgeschneiderte Bewerbung als PDF (Typst). Details: `README.md`.
 - **Keine persönlichen Daten ins Repo** (Open Source). Tests nutzen nur `tests/fixtures/` (erfundenes Profil)
 - Speicherung: alles lokal in `data/smartresume.db` (SQLite, nicht im Git) – kein Cloud-Dienst
 - `fonts/` – Lexend (statische Schnitte), Montserrat, Poppins – alle OFL, Lizenztexte liegen bei
+- `static/` – Lexend-Kopie für die Oberfläche (Streamlit-Static-Serving); Theme in `.streamlit/config.toml` **und** `launcher.py` (Test prüft Gleichstand)
 
 ## Grundprinzip Ehrlichkeit
 Die KI liefert nur Texte und Referenzen (E1, S2 …). Firmen, Zeiträume, Ausbildung, Gehalt und Eintritt

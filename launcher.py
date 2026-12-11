@@ -119,8 +119,15 @@ def server_args(port: int) -> list[str]:
         "--theme.primaryColor", ACCENT,     # Petrol statt Streamlit-Rot
         "--theme.base", "light",            # immer hell, dunkle Schrift (auch bei Windows-Dunkelmodus)
         "--theme.backgroundColor", "#FFFFFF",
-        "--theme.secondaryBackgroundColor", "#EEF3F4",
+        "--theme.secondaryBackgroundColor", "#F3F6F7",
         "--theme.textColor", "#1B2329",
+        "--theme.font", "Lexend",           # wie .streamlit/config.toml
+        "--theme.headingFont", "Lexend",
+        "--theme.baseFontSize", "15",
+        "--theme.baseRadius", "0.6rem",
+        "--theme.borderColor", "#D6DFE1",
+        "--theme.showWidgetBorder", "true",
+        "--server.enableStaticServing", "true",   # static/: Lexend für die Oberfläche
         "--logger.level", "error",
     ]
 
