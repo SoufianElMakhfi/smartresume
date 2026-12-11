@@ -236,7 +236,8 @@ def selftest() -> int:
         _ensure_streams()
         mods = ["smartresume.ui.generate_page", "smartresume.ui.profile_page", "smartresume.ui.setup_page",
                 "smartresume.ui.settings_page", "smartresume.ui.jobs_page", "smartresume.ui.tracking_page",
-                "smartresume.ui.admin_page", "smartresume.ui.info_page",
+                "smartresume.ui.admin_page", "smartresume.ui.info_page", "smartresume.ui.tutorial",
+                "smartresume.ui.onboarding",
                 "google.genai", "anthropic", "pypdf", "docx", "bs4", "PIL", "pandas", "requests"]
         if sys.platform == "win32":
             mods += ["webview", "clr"]
@@ -277,6 +278,10 @@ def selftest() -> int:
         for name in names:
             assert (paths.app_dir() / name).exists(), f"{name} fehlt im Paket"
         print("Datenschutz/Lizenz: ok")
+        for font in ("Lexend-Regular.ttf", "Lexend-Medium.ttf", "Lexend-SemiBold.ttf"):   # Schrift der Oberfläche
+            assert (paths.app_dir() / "static" / font).exists(), f"static/{font} fehlt im Paket"
+        assert "--server.enableStaticServing" in server_args(8502), "Static-Serving nicht eingeschaltet"
+        print("Oberflächen-Schrift: ok")
     print("SELFTEST OK")
     return 0
 
