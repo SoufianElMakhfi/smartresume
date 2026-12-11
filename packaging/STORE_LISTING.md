@@ -9,7 +9,7 @@ Texte können direkt kopiert werden.
 - [ ] GitHub-Repo auf **öffentlich** stellen – sonst ist die Datenschutz-URL nicht erreichbar und die AGPL-Zusage
       (Quellcode für Nutzer) nicht eingelöst
 - [ ] Datenschutz-URL im Browser ohne Anmeldung öffnen: <https://github.com/SoufianElMakhfi/smartresume/blob/main/PRIVACY.md>
-- [ ] Paket bauen: `python build_msix.py --version 2.1.0` (oder GitHub Actions → „Release“ → Run workflow)
+- [ ] Paket bauen: Tag `vX.Y.Z` pushen (GitHub Actions → „Release“) – Notlösung lokal: `python build_msix.py --version X.Y.Z`
 - [ ] Als installierte App testen: `packaging/test_install.ps1` (Start aus dem Startmenü, Profil anlegen, PDF
       erzeugen und speichern, Sicherung herunterladen, App schließen und neu öffnen → Daten noch da)
 - [ ] Screenshots machen (siehe unten)
@@ -37,7 +37,7 @@ Texte können direkt kopiert werden.
 > SmartResume ist eine Desktop-Anwendung in Python (mit PyInstaller gepackt). Beim Start läuft ein lokaler
 > Anwendungsprozess, der ausschließlich an 127.0.0.1 gebunden ist, und die Oberfläche erscheint in einem
 > eigenen WebView2-Fenster. Die App erzeugt PDF-Dateien, liest vom Nutzer gewählte Lebenslauf-Dateien
-> (PDF/DOCX) und speichert Daten lokal. Dafür ist ein voll vertrauenswürdiger Desktop-Prozess nötig
+> (PDF/DOCX/TXT) und Sicherungsdateien (ZIP) und speichert Daten lokal. Dafür ist ein voll vertrauenswürdiger Desktop-Prozess nötig
 > (Desktop Bridge). Für die optionale lokale KI startet die App bei Bedarf den mitgelieferten Prozess
 > llama-server (llama.cpp, nur an 127.0.0.1 gebunden, mit zufälligem Schlüssel) und beendet ihn nach Leerlauf;
 > das dafür nötige KI-Modell (Daten, kein ausführbarer Code) lädt sie erst auf Wunsch des Nutzers. Die App
@@ -48,7 +48,10 @@ Texte können direkt kopiert werden.
 > SmartResume does not require an account or an API key to be tested.
 > 1. Start the app. It opens its own window. Enter any e-mail address (e.g. test@example.com) and click "Weiter".
 >    This creates a local profile on this PC only. No code is sent and no server is involved.
-> 2. "Mein Profil": enter a name and one work experience, or upload any CV (PDF/DOCX).
+> 2. A setup assistant opens on first start. Click "Los geht's", then either upload any CV (PDF/DOCX) or click
+>    "Ohne Lebenslauf weiter" and fill in name, e-mail, phone, driving licence ("Führerschein") and one position.
+>    All further steps (AI, photo, e-mail) are optional: click "Weiter" and finally "Erste Bewerbung erstellen".
+>    The assistant can be skipped at any time ("Später einrichten" / "Später").
 > 3. "Neue Bewerbung": paste any job ad text. Without an AI key the app uses copy & paste mode: it shows a
 >    prompt, which you copy into Gemini or ChatGPT in the browser. Then paste the JSON answer back and the app
 >    creates the PDF. Optional: "KI einrichten" accepts a free Google Gemini API key (aistudio.google.com/apikey)
@@ -90,8 +93,9 @@ Erwartetes Ergebnis: USK 0 / PEGI 3 (bzw. „Ab 3“).
 > Deckblatt, Anschreiben und Lebenslauf als schön gesetztes PDF.
 >
 > So funktioniert's
+> • Ein Assistent führt dich beim ersten Start in wenigen Minuten durch die Einrichtung
 > • Lebenslauf hochladen (PDF oder Word) – SmartResume füllt dein Profil automatisch
-> • Stellenanzeige einfügen oder den Link angeben – oder direkt in der App nach Jobs suchen
+> • Stellenanzeige einfügen – oder direkt in der App nach Jobs suchen
 > • Die KI schreibt Anschreiben und Lebenslauf passend zur Stelle; Firmen, Zeiträume und Abschlüsse übernimmt
 >   SmartResume unverändert aus deinem Profil
 > • ATS-Check: Welche Begriffe der Anzeige fehlen? Mit einem Klick ehrlich ergänzen
@@ -140,11 +144,12 @@ Bewerbung, Lebenslauf, Anschreiben, Bewerbungsschreiben, CV, Jobsuche, KI
 Mit erfundenem Beispielprofil (`tests/fixtures/sample_profile.json` über *Profil-Datei laden*) aufnehmen:
 
 1. Fertige Bewerbung: Downloads und Vorschau des Anschreibens
-2. Mein Profil: Fortschritt und Bereiche
-3. Neue Bewerbung: Stellenanzeige eingefügt
-4. Qualitäts-/ATS-Check
-5. Jobs finden: Trefferliste
-6. KI einrichten (Gemini kostenlos)
+2. Einrichtungs-Assistent: Schritt „Lebenslauf hochladen“ mit Maskottchen
+3. Mein Profil: Fortschritt und Bereiche
+4. Neue Bewerbung: Stellenanzeige eingefügt
+5. Qualitäts-/ATS-Check
+6. Jobs finden: Trefferliste
+7. KI einrichten (Gemini kostenlos)
 
 Keine echten Personendaten zeigen.
 
