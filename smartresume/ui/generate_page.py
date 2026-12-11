@@ -67,18 +67,21 @@ def _input() -> None:
     # Link und Text behalten ihren Inhalt, auch wenn das Feld gerade ausgeblendet ist (Umschalter unten)
     for k in ("gen_url", "gen_text"):
         st.session_state[k] = st.session_state.get(k, "")
-    st.session_state.setdefault("gen_src", SRC_TEXT if st.session_state["gen_text"].strip() else SRC_LINK)
+    # Standard: Text einfügen – klappt immer; Links scheitern bei manchen Jobbörsen (Bot-Schutz, Login, JavaScript)
+    st.session_state.setdefault("gen_src", SRC_LINK if st.session_state["gen_url"].strip()
+                                and not st.session_state["gen_text"].strip() else SRC_TEXT)
     prefs = db.get_user_settings(uid()).get("gen_prefs") or {}
     with st.container(border=True, key="gen_job"):
-        src = st.segmented_control("Stellenanzeige", [SRC_LINK, SRC_TEXT], key="gen_src") or SRC_LINK
+        src = st.segmented_control("Stellenanzeige", [SRC_TEXT, SRC_LINK], key="gen_src") or SRC_TEXT
         if src == SRC_LINK:
             st.text_input("Link zur Stellenanzeige", placeholder="https://www.stepstone.de/…", key="gen_url",
                           label_visibility="collapsed")
-            st.caption("Klappt der Link nicht (z. B. Login nötig), wechsle zu „Text einfügen“ und kopiere die Anzeige "
-                       "aus dem Browser hinein (Strg+A, Strg+C).")
+            st.caption("Klappt nicht bei jeder Jobbörse (z. B. Bot-Schutz oder Login nötig). Dann zu „Text einfügen“ "
+                       "wechseln und die Anzeige aus dem Browser hineinkopieren (Strg+A, Strg+C).")
         else:
             st.text_area("Anzeigentext", height=220, key="gen_text", label_visibility="collapsed",
-                         placeholder="Text der Stellenanzeige hier einfügen – Menüs oder Werbung drumherum stören nicht.")
+                         placeholder="Stellenanzeige im Browser öffnen, alles markieren (Strg+A), kopieren (Strg+C) und "
+                                     "hier einfügen (Strg+V) – Menüs oder Werbung drumherum stören nicht.")
         # Zuletzt gewählte Beschäftigungsart merken; ohne Vorgabe: Werkstudent, wenn ein Studium im Profil steht.
         # (Kann auch von „Jobs finden“ vorbelegt sein.)
         st.session_state.setdefault("gen_etype", default_employment_type(profile, prefs))

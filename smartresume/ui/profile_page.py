@@ -312,11 +312,13 @@ def _personal(d: dict, new: dict, stored: dict) -> None:
                                   placeholder="2–3 Sätze über dich: was du machst, was du kannst, was du suchst.")
 
 
-def photo(stored: dict) -> None:
-    st.markdown("**Bewerbungsfoto**")
+def photo(stored: dict, compact: bool = False) -> None:
+    """compact (Assistent): ohne Überschrift und Leer-Hinweis, damit Foto- und Unterschrift-Feld gleich hoch stehen."""
+    if not compact:
+        st.markdown("**Bewerbungsfoto**")
     if stored["photo"]:
         st.image(stored["photo"], width=150)
-    else:
+    elif not compact:
         st.caption("Noch kein Foto. Ein freundliches, aktuelles Foto wirkt – ist aber freiwillig.")
     # Beim Import im Lebenslauf gefundene Fotos zur Übernahme anbieten
     for i, img in enumerate(st.session_state.get("photo_candidates") or []):
@@ -526,7 +528,7 @@ def signature(stored: dict, stacked: bool = False) -> None:
             if st.button("Unterschrift entfernen", key="sig_del"):
                 db.save_profile(uid(), signature=None)
                 st.rerun()
-        else:
+        elif not stacked:
             st.caption("Noch keine Unterschrift.")
     with c2:
         up = st.file_uploader("Scan/Foto der Unterschrift", type=["png", "jpg", "jpeg"], key="sig_up", max_upload_size=10,

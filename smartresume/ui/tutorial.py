@@ -391,7 +391,8 @@ def _extras() -> None:
     stored = db.get_profile(uid())
     c1, c2 = st.columns(2, gap="large")
     with c1:
-        photo(stored)
+        st.markdown("**Bewerbungsfoto**")
+        photo(stored, compact=True)
     with c2:
         st.markdown("**Unterschrift**")
         signature(stored, stacked=True)
@@ -428,12 +429,13 @@ _BODY = {"welcome": _welcome, "cv": _cv, "complete": _complete, "ai": _ai, "extr
 
 # ── Rahmen ────────────────────────────────────────────────────────────────
 _CSS = f"""<style>
-  .st-key-tutorial {{ max-width: 780px; margin: 0.5rem auto 0; }}
-  .tut-art svg {{ width: 100%; height: auto; display: block; margin: 0 auto; }}
-  .tut-art.big svg {{ max-width: 340px; }}
-  .tut-art.small svg {{ max-width: 170px; }}
+  .st-key-tutorial {{ max-width: 780px; margin: 0.5rem auto 0; gap: 1rem; }}
+  .tut-art {{ margin-top: 1.25rem; }}
+  .tut-art svg {{ width: 100%; max-width: 250px; height: auto; display: block; margin: 0 auto; }}
   .tut-title {{ font-size: 1.5rem; font-weight: 600; color: {PETROL_DARK}; text-align: center;
-               margin: 0.2rem 0 0.8rem; letter-spacing: -0.01em; }}
+               margin: 0 0 0.6rem; letter-spacing: -0.01em; }}
+  .st-key-tutorial_skip {{ padding-top: 0.55rem; }}
+  .st-key-tutorial_skip button {{ min-height: 0; padding: 0; }}
   .wz-steps {{ display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }}
   .wz-step {{ display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: #5B6770; }}
   .wz-dot {{ width: 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-flex; align-items: center;
@@ -443,7 +445,7 @@ _CSS = f"""<style>
   .wz-step.now {{ color: {PETROL_DARK}; font-weight: 600; }}
   .wz-step.now .wz-dot {{ border-color: {PETROL}; color: {PETROL}; box-shadow: 0 0 0 3px rgba(15, 95, 110, .15); }}
   .wz-line {{ width: 0.55rem; height: 1.5px; background: #C9D3D6; }}
-  .st-key-tutorial_nav {{ margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #E3EAEC; }}
+  .st-key-tutorial_nav {{ margin-top: 0.75rem; padding-top: 1.25rem; border-top: 1px solid #E3EAEC; }}
   @media (max-width: 700px) {{ .wz-step span.lbl {{ display: none; }} }}
 </style>"""
 
@@ -466,16 +468,15 @@ def render() -> None:
     step = _current(ids)
     i = ids.index(step)
     _, _, pose, title = items[i]
-    big = step in ("welcome", "done")
     st.markdown(_CSS, unsafe_allow_html=True)
     with st.container(key="tutorial"):
         c1, c2 = st.columns([5.6, 1.2], vertical_alignment="center")
         c1.markdown(_stepper(items, i), unsafe_allow_html=True)
         if step not in ("welcome", "done"):
-            with c2.container(horizontal=True, horizontal_alignment="right"):
+            with c2.container(horizontal=True, horizontal_alignment="right", key="tutorial_skip"):
                 st.button("Später", key="tut_skip", type="tertiary", on_click=_close,
                           help="Abbrechen und später weitermachen – über „Einrichtung fortsetzen“ in der Leiste „Erste Schritte“.")
-        st.markdown(f'<div class="tut-art {"big" if big else "small"}">{mascot(pose)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="tut-art">{mascot(pose)}</div>', unsafe_allow_html=True)
         st.markdown(f'<div class="tut-title">{title}</div>', unsafe_allow_html=True)
         if flash := st.session_state.pop("wz_flash", None):
             st.success(flash, icon=":material/check_circle:")
