@@ -11,7 +11,8 @@ import streamlit as st
 from .. import attachments, ats, bridge, db, generate, llm, mailer, quality, render
 from ..profile import EMPLOYMENT_TYPES, add_skills, default_employment_type, is_profile_usable
 from ..scrape import ScrapeError, scrape_url
-from .common import (branding, chat_bridge, check_limit, fallback_chain, fmt_tokens, go, model_picker,
+from .common import (branding, chat_bridge, check_limit, current_model, fallback_chain, fmt_tokens, go,
+                     model_picker,
                      notify_switch, record_usage, report_url, show_findings, uid)
 
 GEN_KEYS = ("gen_step", "gen", "gen_pdf", "gen_app_id", "gen_factcheck", "gen_manual", "repair_manual",
@@ -223,25 +224,66 @@ def _manual() -> None:
 
 
 # ---------------------------------------------------------------------------
-def _refine_box(label: str, key: str, getter, setter, picked) -> None:
-    c1, c2 = st.columns([4, 1])
-    ins = c1.text_input(f"Anweisung für {label}", key=f"ins_{key}", label_visibility="collapsed",
-                        placeholder="KI-Anweisung, z.B. 'kürzer', 'konkreter', 'selbstbewusster'")
-    if c2.button("Optimieren", key=f"btn_{key}", use_container_width=True, disabled=not picked,
-                  icon=":material/auto_awesome:"):
-        if not ins.strip():
-            st.toast("Bitte zuerst eine Anweisung eingeben.")
-            return
-        cfg, api_key = picked
-        try:
-            with st.spinner("Optimiere …"):
-                text, tokens = generate.refine_text(getter(), ins, db.get_profile(uid())["data"], cfg, api_key)
-            record_usage("refine", cfg, tokens)
-            setter(generate.normalize_text(text))
-            st.session_state.gen["tokens"] += tokens
-            st.rerun()
-        except llm.LLMError as e:
-            st.error(str(e))
+def _refine(label: str, key: str, getter, setter, picked) -> None:
+    """Kleiner Knopf „Optimieren“ neben der Überschrift – Anweisung im Aufklappfenster statt einer Zeile pro Absatz."""
+    with st.popover("Optimieren", icon=":material/auto_awesome:", disabled=not picked,
+                    help=None if picked else "Braucht eine eingerichtete KI – ohne bearbeitest du den Text direkt."):
+        ins = st.text_input(f"Was soll an „{label}“ besser werden?", key=f"ins_{key}",
+                            placeholder="z. B. kürzer, konkreter, selbstbewusster")
+        if st.button("Optimieren", key=f"btn_{key}", type="primary", icon=":material/auto_awesome:",
+                     use_container_width=True):
+            if not ins.strip():
+                st.toast("Bitte zuerst eine Anweisung eingeben.")
+                return
+            cfg, api_key = picked
+            try:
+                with st.spinner("Optimiere …"):
+                    text, tokens = generate.refine_text(getter(), ins, db.get_profile(uid())["data"], cfg, api_key)
+                record_usage("refine", cfg, tokens)
+                setter(generate.normalize_text(text))
+                st.session_state.gen["tokens"] += tokens
+                st.rerun()
+            except llm.LLMError as e:
+                st.error(str(e))
+
+
+def _text_block(label: str, key: str, value: str, height: int, getter, setter, picked) -> str:
+    """Überschrift + „Optimieren“ in einer Zeile, darunter das Textfeld."""
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
+                      key=f"head_{key}"):
+        st.markdown(f"**{label}**")
+        _refine(label, key, getter, setter, picked)
+    return st.text_area(label, value, height=height, key=f"r{st.session_state.review_rev}_{key}",
+                        label_visibility="collapsed")
+
+
+def _make_pdf(s: dict, prof: dict, g: dict) -> None:
+    try:
+        with st.spinner("PDF wird erstellt …"):
+            st.session_state.gen_pdf = _render(s, prof, g)
+        st.session_state.gen_step = "done"
+        st.rerun()
+    except render.RenderError as e:
+        st.error(str(e))
+
+
+def _status(findings: list[dict], s: dict, prof: dict, g: dict) -> None:
+    """Oben auf einen Blick: Ergebnis der Prüfung und direkt „PDF erstellen“ (Details unten)."""
+    errors = sum(f["level"] == "error" for f in findings)
+    warns = sum(f["level"] == "warn" for f in findings)
+    with st.container(border=True, horizontal=True, vertical_alignment="center", key="review_status"):
+        if errors:
+            st.markdown(f":red[:material/block:] **{errors} Problem{'e' if errors > 1 else ''} im Text** – "
+                        "Details und automatische Korrektur unten beim Qualitäts-Check.")
+        elif warns:
+            st.markdown(f":orange[:material/warning:] **{warns} Hinweis{'e' if warns > 1 else ''}** – kurz unten "
+                        "beim Qualitäts-Check ansehen, dann PDF erstellen.")
+        else:
+            st.markdown(":green[:material/check_circle:] **Keine Auffälligkeiten** – nicht übertrieben, nicht zu "
+                        "schwach. Lies den Text einmal durch, dann kann das PDF raus.")
+        if st.button("PDF erstellen", key="pdf_top", type="primary", icon=":material/picture_as_pdf:",
+                     width="content"):
+            _make_pdf(s, prof, g)
 
 
 def _review() -> None:
@@ -256,10 +298,8 @@ def _review() -> None:
     if g.get("tokens"):
         meta.append(f"{fmt_tokens(g['tokens'])} Tokens ({g['model']})")
     st.caption(" · ".join(meta))
-    picked = model_picker("review_model", "Modell für Optimierungen")
-    if picked is None:
-        st.caption(":material/info: Ohne verbundene KI bearbeitest du die Texte direkt hier; Regelverstöße lassen sich unten "
-                   "per Gemini/ChatGPT beheben.")
+    status_slot = st.container()          # wird erst nach allen Eingaben gefüllt → zeigt den aktuellen Stand
+    picked = current_model("review_model")
     rev = st.session_state.setdefault("review_rev", 0)
 
     def k(name):  # Widget-Keys erneuern, wenn die KI Texte ersetzt
@@ -267,46 +307,44 @@ def _review() -> None:
 
     # ── Anschreiben ───────────────────────────────────────────────────────
     st.subheader("Anschreiben")
-    c1, c2 = st.columns(2)
-    cl["company"] = c1.text_input("Unternehmen", cl.get("company", ""), key=k("company"))
-    cl["contact_person"] = c2.text_input("Ansprechpartner", cl.get("contact_person", ""), key=k("contact"))
-    cl["department"] = c1.text_input("Abteilung", cl.get("department", ""), key=k("dept"))
-    cl["street"] = c2.text_input("Straße", cl.get("street", ""), key=k("street"))
-    cl["city"] = c1.text_input("PLZ Ort", cl.get("city", ""), key=k("city"))
-    cl["job_title"] = c2.text_input("Stellentitel (Deckblatt)", cl.get("job_title", ""), key=k("title"))
-    cl["subject"] = st.text_input("Betreff", cl.get("subject") or f"Bewerbung als {cl.get('job_title', '')}",
-                                  key=k("subject"))
+    head = " · ".join(x for x in (cl.get("company"), cl.get("city"), cl.get("subject")) if x)
+    with st.expander(f"Empfänger & Betreff: {head}" if head else "Empfänger & Betreff",
+                     expanded=not cl.get("company"), icon=":material/contact_mail:"):
+        c1, c2 = st.columns(2)
+        cl["company"] = c1.text_input("Unternehmen", cl.get("company", ""), key=k("company"))
+        cl["contact_person"] = c2.text_input("Ansprechpartner", cl.get("contact_person", ""), key=k("contact"))
+        cl["department"] = c1.text_input("Abteilung", cl.get("department", ""), key=k("dept"))
+        cl["street"] = c2.text_input("Straße", cl.get("street", ""), key=k("street"))
+        cl["city"] = c1.text_input("PLZ Ort", cl.get("city", ""), key=k("city"))
+        cl["job_title"] = c2.text_input("Stellentitel (Deckblatt)", cl.get("job_title", ""), key=k("title"))
+        cl["subject"] = st.text_input("Betreff", cl.get("subject") or f"Bewerbung als {cl.get('job_title', '')}",
+                                      key=k("subject"))
     cl["salutation"] = st.text_input("Anrede", cl.get("salutation") or "Sehr geehrte Damen und Herren,",
                                      key=k("salutation"))
     for p_key, label, h in (("p1", "Einstieg", 90), ("p2", "Qualifikation", 140), ("p3", "Arbeitsweise", 100),
                             ("p4", "Abschluss", 90)):
-        cl[p_key] = st.text_area(label, cl.get(p_key, ""), height=h, key=k(p_key))
-
         def _set(v, p=p_key):
             st.session_state.gen["structured"]["cover_letter"][p] = v
             st.session_state.review_rev += 1
-        _refine_box(label, p_key, lambda p=p_key: cl[p], _set, picked)
+        cl[p_key] = _text_block(label, p_key, cl.get(p_key, ""), h, lambda p=p_key: cl[p], _set, picked)
     words = len(" ".join(cl.get(p, "") for p in ("p1", "p2", "p3", "p4")).split())
     st.caption(f"{words} Wörter (Ziel: 150–210 für eine Seite)")
 
     # ── Deckblatt-Text ────────────────────────────────────────────────────
-    st.subheader("Über mich (Deckblatt)")
-    s["summary"] = st.text_area("Kurzprofil", s.get("summary", ""), height=90, key=k("summary"),
-                                label_visibility="collapsed")
-
     def _set_summary(v):
         st.session_state.gen["structured"]["summary"] = v
         st.session_state.review_rev += 1
-    _refine_box("Kurzprofil", "summary", lambda: s["summary"], _set_summary, picked)
+    s["summary"] = _text_block("Über mich (Deckblatt)", "summary", s.get("summary", ""), 90,
+                               lambda: s["summary"], _set_summary, picked)
 
     # ── Lebenslauf ────────────────────────────────────────────────────────
-    with st.expander("Lebenslauf: Stichpunkte bearbeiten"):
+    with st.expander("Lebenslauf: Stichpunkte bearbeiten", icon=":material/format_list_bulleted:"):
         for i, job in enumerate(s.get("experience", [])):
             st.markdown(f"**{job.get('role', '')}** – {job.get('company', '')}")
             txt = st.text_area("Stichpunkte", "\n".join(job.get("bullets", [])), height=80, key=k(f"b{i}"),
                                label_visibility="collapsed")
             job["bullets"] = [b.strip() for b in txt.splitlines() if b.strip()]
-    with st.expander("Lebenslauf: Fähigkeiten bearbeiten"):
+    with st.expander("Lebenslauf: Fähigkeiten bearbeiten", icon=":material/category:"):
         for i, sk in enumerate(s.get("skills", [])):
             items = sk.get("items", "")
             sk["items"] = st.text_input(sk.get("category", ""), ", ".join(items) if isinstance(items, list)
@@ -318,7 +356,7 @@ def _review() -> None:
                                          generate.MAX_BULLET_CHARS)
     show_findings(findings)
     if g.get("repaired"):
-        st.caption(":material/build: Das Anschreiben wurde nach der Erstellung einmal automatisch korrigiert.")
+        st.caption(":material/build: Das Anschreiben wurde nach der Erstellung automatisch korrigiert.")
     for line in g.get("log", []):
         st.caption(line)
     _ats_panel(s)
@@ -332,6 +370,11 @@ def _review() -> None:
                        "\n".join(f"- „{i['claim']}“ – {i.get('reason', '')}" for i in fc), icon=":material/fact_check:")
         else:
             st.success("KI-Faktencheck: alle Aussagen sind durch dein Profil gedeckt.", icon=":material/fact_check:")
+    if picked is not None:
+        model_picker("review_model", "KI-Modell für Optimieren, Faktencheck und Korrektur")
+    else:
+        st.caption(":material/info: Ohne verbundene KI bearbeitest du die Texte direkt hier; Regelverstöße lassen "
+                   "sich unten per Gemini/ChatGPT beheben.")
     c1, c2 = st.columns(2)
     if c1.button("KI-Faktencheck", use_container_width=True, disabled=not picked, icon=":material/fact_check:",
                  help="Ein Modell vergleicht Anschreiben und Kurzprofil Satz für Satz mit deinem Profil "
@@ -384,16 +427,12 @@ def _review() -> None:
                                 disabled=not profile["personal"]["links"], key=k("links"))
     c1, c2 = st.columns(2)
     if c1.button("PDF erstellen", type="primary", use_container_width=True, icon=":material/picture_as_pdf:"):
-        try:
-            with st.spinner("PDF wird erstellt …"):
-                st.session_state.gen_pdf = _render(s, prof, g)
-            st.session_state.gen_step = "done"
-            st.rerun()
-        except render.RenderError as e:
-            st.error(str(e))
+        _make_pdf(s, prof, g)
     if c2.button("Verwerfen & neu starten", use_container_width=True, icon=":material/restart_alt:"):
         reset()
         st.rerun()
+    with status_slot:
+        _status(findings, s, prof, g)
 
 
 def _render(s: dict, prof: dict, g: dict) -> bytes:

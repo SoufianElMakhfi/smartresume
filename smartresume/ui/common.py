@@ -55,17 +55,26 @@ def available_models() -> list[tuple[dict, str]]:
     return out
 
 
-def model_picker(key: str = "model_label", label: str = "KI-Modell", help_text: str = ""):
-    """Selectbox mit verfügbaren Modellen. Gibt (cfg, api_key) zurück – oder None, wenn keine
-    KI-API eingerichtet ist (dann greift der Abo-Modus per Kopieren & Einfügen)."""
+def current_model(key: str = "model_label"):
+    """Gewähltes Modell (cfg, api_key) ohne Auswahlfeld – z. B. wenn das Feld erst weiter unten steht. None ohne KI."""
     models = available_models()
     if not models:
         return None
     labels = [m[0]["label"] for m in models]
-    settings = db.get_user_settings(uid())
-    preferred = settings.get("default_model") or branding().get("default_model") or labels[0]
     if key not in st.session_state or st.session_state[key] not in labels:
+        settings = db.get_user_settings(uid())
+        preferred = settings.get("default_model") or branding().get("default_model") or labels[0]
         st.session_state[key] = preferred if preferred in labels else labels[0]
+    return models[labels.index(st.session_state[key])]
+
+
+def model_picker(key: str = "model_label", label: str = "KI-Modell", help_text: str = ""):
+    """Selectbox mit verfügbaren Modellen. Gibt (cfg, api_key) zurück – oder None, wenn keine
+    KI-API eingerichtet ist (dann greift der Abo-Modus per Kopieren & Einfügen)."""
+    if current_model(key) is None:
+        return None
+    models = available_models()
+    labels = [m[0]["label"] for m in models]
 
     def fmt(lbl):
         cfg = models[labels.index(lbl)][0]
