@@ -11,7 +11,7 @@ import streamlit as st
 from .. import attachments, ats, bridge, db, generate, llm, mailer, quality, render
 from ..profile import EMPLOYMENT_TYPES, add_skills, default_employment_type, is_profile_usable
 from ..scrape import ScrapeError, scrape_url
-from .common import (branding, chat_bridge, check_limit, current_model, fallback_chain, fmt_tokens, go,
+from .common import (backup_hint, branding, chat_bridge, check_limit, current_model, fallback_chain, fmt_tokens, go,
                      model_picker,
                      notify_switch, record_usage, report_url, show_findings, uid)
 
@@ -585,6 +585,7 @@ def _done() -> None:
                               help="Z. B. nach dem Hochladen in ein Bewerbungsportal. Gespeichert ist schon alles."):
         db.mark_applied(uid(), app_id)
         st.rerun()
+    backup_hint()                 # Daten nur auf diesem PC – nach getaner Arbeit an die Sicherung erinnern
     _report_ai_content(g, s)
 
 

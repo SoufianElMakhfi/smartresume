@@ -858,3 +858,34 @@ def test_onboarding_hidden_once_first_application_exists(env):
     db.save_application(uid, "Lumora GmbH", "Koch", "Vollzeit", "Text", "", b"%PDF", {}, status="Erstellt")
     at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
     assert not any(b.key == "onboarding_hide" for b in at.button)
+
+
+def test_local_mode_reminds_to_back_up(env, monkeypatch):
+    """Nutzer installierte Windows neu – alles weg. Lokal: Sicherungsstand immer sichtbar, Klick führt hin."""
+    monkeypatch.setenv("SMARTRESUME_LOCAL", "1")
+    uid = _user_with_profile()
+    at = _run(AppTest.from_file(APP, default_timeout=60))
+    next(t for t in at.text_input if t.label == "Deine E-Mail-Adresse").input("anna@example.com")
+    _btn(at, "Weiter").click()
+    _run(at)
+    due = next(b for b in at.sidebar.button if b.key == "nav_backup_due")
+    assert "noch nie gesichert" in due.label and "Neuinstallation" in due.help
+    due.click()
+    _run(at)
+    assert at.session_state.page == "settings" and at.session_state.settings_tab == "Daten & Sicherung"
+    assert any("Windows neu installiert" in w.value for w in at.warning)
+
+    from datetime import date, timedelta
+    s = db.get_user_settings(uid)
+    s["last_backup"] = (date.today() - timedelta(days=3)).isoformat()
+    db.save_user_settings(uid, s)
+    _run(at)
+    ok = next(b for b in at.sidebar.button if b.key == "nav_backup")       # frisch gesichert: nicht mehr orange
+    assert "vor 3 T." in ok.label
+    assert any("vor 3 Tagen" in m.value for m in at.markdown)
+
+
+def test_server_mode_shows_no_local_backup_line(env):
+    _user_with_profile()
+    at = _login(_run(AppTest.from_file(APP, default_timeout=60)))
+    assert not any((b.key or "").startswith("nav_backup") for b in at.sidebar.button)

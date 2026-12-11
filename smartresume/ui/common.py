@@ -7,7 +7,7 @@ import json
 import streamlit as st
 import streamlit.components.v1 as components
 
-from .. import bridge, db, llm
+from .. import auth, bridge, db, llm
 from ..branding import load_branding
 
 
@@ -82,6 +82,50 @@ def model_picker(key: str = "model_label", label: str = "KI-Modell", help_text: 
 
     choice = st.selectbox(label, labels, key=key, format_func=fmt, help=help_text or None)
     return models[labels.index(choice)]
+
+
+BACKUP_DAYS = 30          # danach erinnert die App an eine neue Sicherung
+DATA_TAB = "Daten & Sicherung"
+
+
+def backup_age() -> int | None:
+    """Tage seit der letzten heruntergeladenen Sicherung – None, wenn noch nie gesichert."""
+    from datetime import date
+    last = db.get_user_settings(uid()).get("last_backup")
+    try:
+        return (date.today() - date.fromisoformat(last)).days if last else None
+    except ValueError:
+        return None
+
+
+def backup_due() -> bool:
+    """Lokal: Gibt es etwas zu verlieren, und ist die letzte Sicherung zu alt (oder nie gemacht)?"""
+    if not auth.local_mode():
+        return False                      # Server: Daten liegen auf dem Server, Sicherung macht der Betreiber
+    has_data = bool(db.list_applications(uid())) or bool(db.get_profile(uid())["data"].get("experience"))
+    age = backup_age()
+    return has_data and (age is None or age > BACKUP_DAYS)
+
+
+def mark_backup() -> None:
+    from datetime import date
+    s = db.get_user_settings(uid())
+    s["last_backup"] = date.today().isoformat()
+    db.save_user_settings(uid(), s)
+
+
+def backup_hint() -> None:
+    """Hinweis mit Knopf: Daten liegen nur auf diesem PC – jetzt sichern."""
+    if not backup_due():
+        return
+    age = backup_age()
+    when = "Du hast noch keine Sicherung gemacht." if age is None else f"Deine letzte Sicherung ist {age} Tage alt."
+    with st.container(border=True, key="backup_hint"):
+        st.markdown(f":orange[:material/save:] **Deine Daten liegen nur auf diesem PC.** {when} Wird Windows neu "
+                    "installiert oder der PC gewechselt, sind Profil und Bewerbungen sonst weg – mit einer "
+                    "Sicherung (ZIP-Datei) holst du alles zurück.")
+        if st.button("Jetzt sichern", key="backup_hint_go", icon=":material/inventory_2:"):
+            go("settings", settings_tab=DATA_TAB)
 
 
 def check_limit() -> str | None:

@@ -311,10 +311,10 @@ _NAV_CSS = """<style>
   [class*="st-key-nav_group_"] button p { font-size: 0.95rem; font-weight: 400 !important; }
   [class*="st-key-nav_group_"] button:hover:not(:disabled) { background: rgba(15, 95, 110, 0.07); color: #0F5F6E; }
   [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"] {
-    background: #FFFFFF; color: #0F5F6E; box-shadow: inset 3px 0 0 #0F5F6E;
+    background: rgba(15, 95, 110, 0.10); color: #0B4A56; box-shadow: none;
   }
-  [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"] p { font-weight: 600; }
-  [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"]:hover { background: #FFFFFF; }
+  [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"] p { font-weight: 500 !important; }
+  [class*="st-key-nav_group_"] button[data-testid="stBaseButton-primary"]:hover { background: rgba(15, 95, 110, 0.13); }
   [class*="st-key-nav_group_"] button:disabled { color: #9AA4AB; background: transparent; }
   /* Statuszeilen und Konto: klein, linksbündig, ohne Knopf-Optik */
   .st-key-nav_status, .st-key-nav_account { gap: 0; }
@@ -323,7 +323,7 @@ _NAV_CSS = """<style>
   }
   .st-key-nav_status button p, .st-key-nav_account button p { font-size: 0.85rem; font-weight: 400 !important; }
   .st-key-nav_status button:hover, .st-key-nav_account button:hover { color: #0F5F6E; }
-  .st-key-nav_profile_status button { color: #9A5B00; }
+  .st-key-nav_profile_status button, .st-key-nav_backup_due button { color: #9A5B00; }
   .st-key-nav_account { margin-top: 1.6rem; padding-top: 0.9rem; border-top: 1px solid rgba(15, 95, 110, 0.15); }
   .nav-mail { font-size: 0.85rem; color: #5B6770; overflow-wrap: anywhere; margin-bottom: 0.3rem; }
   [data-testid="stSidebarHeader"] { height: 2.25rem; min-height: 0; }
@@ -385,6 +385,18 @@ def _main() -> None:
                              help="Fehlt noch: " + ", ".join(missing)
                                   + ". Danach sind Bewerbung und Jobsuche freigeschaltet."):
                     st.session_state.page = "profile"
+                    st.rerun()
+            if auth.local_mode():          # Daten liegen nur hier – Sicherungsstand immer sichtbar
+                from smartresume.ui.common import DATA_TAB, backup_age, backup_due
+                age, due = backup_age(), backup_due()
+                text = ("Daten lokal · noch nie gesichert" if age is None else
+                        "Daten lokal · heute gesichert" if age == 0 else f"Daten lokal · gesichert vor {age} T.")
+                if st.button(text, key="nav_backup_due" if due else "nav_backup", type="tertiary",
+                             icon=":material/save:" if due else ":material/cloud_off:",
+                             help="Profil und Bewerbungen liegen nur auf diesem PC. Nach einer Windows-Neuinstallation "
+                                  "sind sie weg – außer du hast eine Sicherung. Hier sichern."):
+                    st.session_state.page = "settings"
+                    st.session_state.settings_tab = DATA_TAB
                     st.rerun()
         for gi, group in enumerate(groups):
             with st.container(key=f"nav_group_{gi}"):

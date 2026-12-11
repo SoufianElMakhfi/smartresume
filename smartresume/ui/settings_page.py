@@ -8,13 +8,13 @@ import sys
 import streamlit as st
 
 from .. import auth, backup, db, mailer, paths
-from .common import available_models, branding, fmt_tokens, uid
+from .common import DATA_TAB, available_models, backup_age, branding, fmt_tokens, mark_backup, uid
 
 
 def render() -> None:
     st.title("Einstellungen")
     settings = db.get_user_settings(uid())
-    mail, data, account = st.tabs(["E-Mail-Versand", "Daten & Sicherung", "Konto"])
+    mail, data, account = st.tabs(["E-Mail-Versand", DATA_TAB, "Konto"], key="settings_tab", on_change="rerun")
     with mail:
         _mail_section(settings)
     with data:
@@ -140,23 +140,28 @@ def _mail_section(settings: dict) -> None:
 def _data_section() -> None:
     if auth.local_mode():
         folder = paths.real_home_dir()
-        st.write("Alles, was du in SmartResume anlegst, bleibt auf diesem PC – in diesem Ordner:")
+        st.markdown("**Alles, was du in SmartResume anlegst, liegt nur auf diesem PC** – nicht in einer Cloud. "
+                    "Profil, Lebenslauf, Bewerbungen samt PDF und wo du dich beworben hast stehen in diesem Ordner:")
         st.code(str(folder), language=None, wrap_lines=True)
         if sys.platform == "win32" and st.button("Ordner öffnen", icon=":material/folder_open:"):
             folder.mkdir(parents=True, exist_ok=True)
             os.startfile(folder)  # noqa: S606 – fester Pfad, kein Nutzereingabe
-        if paths.packaged():
-            st.warning("**Wichtig:** Beim Deinstallieren von SmartResume löscht Windows diesen Ordner. Lade vorher "
-                       "eine Sicherung herunter – damit kommt alles zurück, auch auf einem neuen PC.",
-                       icon=":material/warning:")
-    st.caption("Die Sicherung enthält dein Profil (mit Foto und Unterschrift), deine Einstellungen und alle "
-               "Bewerbungen samt PDF. Nicht enthalten sind Passwörter und KI-Keys.")
+        st.warning("**Wird Windows neu installiert, der PC gewechselt oder SmartResume deinstalliert, ist alles "
+                   "weg** – außer du hast eine Sicherung. Lade sie herunter und leg sie z. B. auf einen USB-Stick "
+                   "oder in deinen Cloud-Speicher. Mit „Sicherung wiederherstellen“ kommt alles zurück, auch auf "
+                   "einem neuen PC.", icon=":material/warning:")
+    age = backup_age()
+    last = ("Noch keine Sicherung heruntergeladen." if age is None else
+            "Letzte Sicherung: heute." if age == 0 else f"Letzte Sicherung: vor {age} Tag{'en' if age > 1 else ''}.")
+    st.markdown(f"**{last}** Die Sicherung enthält dein Profil (mit Foto und Unterschrift), deine Einstellungen "
+                "und alle Bewerbungen samt PDF. Nicht enthalten sind Passwörter und KI-Keys.")
     with st.container(horizontal=True):     # Knöpfe in natürlicher Breite nebeneinander
         if st.button("Sicherung erstellen", icon=":material/inventory_2:"):
             st.session_state.backup_zip = backup.export_user(uid())
         if st.session_state.get("backup_zip"):
             st.download_button("Sicherung herunterladen", st.session_state.backup_zip, file_name=backup.filename(),
-                               mime="application/zip", type="primary", icon=":material/download:", on_click="ignore")
+                               mime="application/zip", type="primary", icon=":material/download:",
+                               on_click=mark_backup)
 
     with st.expander("Sicherung wiederherstellen", icon=":material/restore:"):
         up = st.file_uploader("Sicherungsdatei (ZIP)", type=["zip"], key="backup_up",
